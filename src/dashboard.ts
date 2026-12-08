@@ -97,12 +97,14 @@ export function buildAgenda(
   drafts: Map<string, Draft>,
 ): AgendaEntry[] {
   const now = input.generatedAt.getTime();
-  const entries: AgendaEntry[] = (input.agenda ?? []).map((task) => ({
-    at: task.at,
-    kind: task.owner,
-    html: t(escapeHtml(task.pt), escapeHtml(task.en)),
-    done: task.done === true,
-  }));
+  const entries: AgendaEntry[] = (input.agenda ?? [])
+    .filter((task) => Date.parse(task.at) >= now)
+    .map((task) => ({
+      at: task.at,
+      kind: task.owner,
+      html: t(escapeHtml(task.pt), escapeHtml(task.en)),
+      done: task.done === true,
+    }));
   for (const m of input.markets) {
     if (!m.evidenceOpen || m.status !== "open" || Date.parse(m.evidenceCutoffAt) <= now) continue;
     const key = m.address.toLowerCase();
@@ -172,8 +174,8 @@ function renderAgenda(entries: AgendaEntry[], now: Date): string {
     <li><span class="owner cutoff">${t("Prazo Delphi", "Delphi cutoff")}</span> ${t("o horário oficial em que o mercado <b>para de aceitar evidências</b>. Não é uma tarefa: é um limite. Na linha aparece também <b>decidir até</b>, 2 horas antes, que é o último horário seguro para você me pedir aquele mercado ou aprovar uma nota.", "the official time the market <b>stops accepting evidence</b>. It is not a task, it is a limit. Each row also shows <b>decide by</b>, 2 hours earlier: the last safe time to ask me for that market or approve a note.")}</li>
   </ul>
   <p class="muted">${t(
-    "Você não precisa pedir cada envio: eu pesquiso por conta própria, sigo a ordem dos prazos e chamo você quando uma nota estiver pronta. Se quiser um mercado específico, peça antes do “decidir até”. Itens concluídos e prazos vencidos aparecem esmaecidos.",
-    "You don't need to request each submission: I research on my own in cutoff order and call you when a note is ready. If you want a specific market, ask before its “decide by” time. Finished items and passed cutoffs are dimmed.",
+    "Você não precisa pedir cada envio: eu pesquiso por conta própria, sigo a ordem dos prazos e chamo você quando uma nota estiver pronta. Se quiser um mercado específico, peça antes do “decidir até”. Itens com horário já passado saem da agenda; itens concluídos antes do horário aparecem esmaecidos.",
+    "You don't need to request each submission: I research on my own in cutoff order and call you when a note is ready. If you want a specific market, ask before its “decide by” time. Items whose time has passed drop off the agenda; items finished early are dimmed.",
   )}</p>
   ${html || `<p class="muted">${t("Nada agendado.", "Nothing scheduled.")}</p>`}
 </section>`;

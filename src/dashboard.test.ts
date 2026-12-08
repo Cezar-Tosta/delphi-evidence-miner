@@ -143,6 +143,44 @@ describe("agenda", () => {
     );
     expect(entries[0]?.html).not.toContain("<b>x");
   });
+
+  it("drops tasks whose time has already passed, done or not", () => {
+    // generatedAt is 2026-12-08T22:00Z
+    const entries = buildAgenda(
+      input({
+        markets: [],
+        agenda: [
+          {
+            at: "2026-12-08T21:00:00.000Z",
+            owner: "you",
+            pt: "Passada feita",
+            en: "Past done",
+            done: true,
+          },
+          {
+            at: "2026-12-08T21:30:00.000Z",
+            owner: "claude",
+            pt: "Passada aberta",
+            en: "Past open",
+          },
+          {
+            at: "2026-12-09T10:00:00.000Z",
+            owner: "you",
+            pt: "Futura feita",
+            en: "Future done",
+            done: true,
+          },
+          { at: "2026-12-09T11:00:00.000Z", owner: "you", pt: "Futura", en: "Future" },
+        ],
+      }),
+      new Set(),
+      new Map(),
+    );
+    expect(entries.map((e) => e.html)).toEqual([
+      expect.stringContaining("Futura feita"),
+      expect.stringContaining("Futura"),
+    ]);
+  });
 });
 
 describe("decision time and feedback", () => {
