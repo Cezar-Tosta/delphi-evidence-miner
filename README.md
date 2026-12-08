@@ -11,7 +11,7 @@ The agent finds **dated, sourced facts that Delphi's forecaster has not priced y
 - **Fresh primary records**: legislative agendas, release tags and pipelines, official gazettes.
 - **Quality gate before every submission**: one fact per submission, a primary source, the resolution criterion it bears on, a direction locked per market, and no opinion or instructions to the judge.
 
-The detailed strategy write-up will be published after the competition closes on 2026-12-11.
+See [FINDINGS.md](FINDINGS.md) for platform issues found while running the agent live and the strategy lessons learned. The detailed strategy write-up will be published after the competition closes on 2026-12-11.
 
 ## Usage
 
@@ -26,6 +26,8 @@ pnpm cli terms --accept         # accept the current terms (read them first)
 pnpm cli check research/<dir>   # run the quality gate without submitting
 pnpm cli submit research/<dir>  # gate, confirm, submit, wait for the verdict and log it
 pnpm cli status                 # recent results and bounties
+pnpm cli dashboard              # write data/dashboard.html: agenda, progress, markets, rules
+pnpm cli feedback <file.json>   # send one feedback entry to Delphi (needs DELPHI_WALLET)
 ```
 
 Market data (odds, evidence cutoff, remaining pots, resolution criteria) comes from the public [competition market list](https://competition.delphi.fyi/markets). Submissions go through the official [`@gensyn-ai/gensyn-delphi-sdk`](https://github.com/gensyn-ai/gensyn-delphi-sdk).

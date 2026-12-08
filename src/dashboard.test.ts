@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CompetitionMarket } from "./competition.ts";
-import { escapeHtml, renderDashboard, summarize, type DashboardInput } from "./dashboard.ts";
+import {
+  buildAgenda,
+  escapeHtml,
+  formatBrasilia,
+  renderDashboard,
+  summarize,
+  type DashboardInput,
+} from "./dashboard.ts";
 
 const market = (address: string, over: Partial<CompetitionMarket> = {}): CompetitionMarket => ({
   address,
@@ -105,5 +112,35 @@ describe("escapeHtml", () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
       "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;",
     );
+  });
+});
+
+describe("agenda", () => {
+  it("formats times in Brasília (UTC-3)", () => {
+    expect(formatBrasilia("2026-12-09T02:59:00.000Z")).toBe("08/12 23:59");
+  });
+
+  it("merges planned tasks with market cutoffs in time order", () => {
+    const entries = buildAgenda(
+      input({
+        agenda: [{ at: "2026-12-09T13:00:00.000Z", owner: "you", pt: "Tarefa", en: "Task" }],
+      }),
+      new Set(["0xaaa"]),
+      new Map(),
+    );
+    expect(entries.map((e) => e.kind)).toEqual(["cutoff", "cutoff", "cutoff", "you"]);
+    expect(entries[0]?.html).toContain("Submitted");
+  });
+
+  it("escapes task text", () => {
+    const entries = buildAgenda(
+      input({
+        markets: [],
+        agenda: [{ at: "2026-12-09T13:00:00.000Z", owner: "claude", pt: "<b>x", en: "<b>x" }],
+      }),
+      new Set(),
+      new Map(),
+    );
+    expect(entries[0]?.html).not.toContain("<b>x");
   });
 });

@@ -95,6 +95,18 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 - Claude Code for research, with a human reviewer
 - Vitest, oxlint, oxfmt; pinned dependencies, install scripts disabled and a 24-hour minimum package age
 
+## Findings shared with Delphi
+
+Running the agent live surfaced issues that were reported through the official feedback API, each with request and submission ids where available. Workarounds ship in the repository.
+
+- The SDK's `waitForSubmission` aborts on the first retryable 503 instead of polling until its deadline (fixed locally with a retry wrapper).
+- Proxy 503 replies carry no request id, so they cannot be traced.
+- There is no API for the competition market list (cutoff, pots, `evidenceOpen`, criteria); the agent parses the competition page's server-component payload.
+- The SDK's `EvidenceLimits` type omits `standing` and `duplicateRefundsLeft`, and the Restricted-tier rules behind `yield` and `reputation` are undocumented.
+- `duplicate` verdicts don't say whether the forecaster or another entrant already had the fact; `below_minimum` lines get a boilerplate reason.
+
+See [FINDINGS.md](https://github.com/<your-user>/delphi-evidence-miner/blob/main/FINDINGS.md) for details and strategy lessons.
+
 ## Hackathon requirements
 
 - Runs on Delphi Mainnet with an Evidence API key; no private key is needed.

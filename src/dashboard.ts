@@ -24,6 +24,137 @@ export interface DashboardInput {
   directions: Record<string, Direction>;
   drafts: Draft[];
   limits: Record<string, unknown> | null;
+  /** Planned tasks, kept privately in data/agenda.json. */
+  agenda?: AgendaTask[];
+}
+
+export type AgendaOwner = "you" | "claude" | "milestone";
+
+export interface AgendaTask {
+  /** ISO 8601 UTC. */
+  at: string;
+  owner: AgendaOwner;
+  pt: string;
+  en: string;
+  done?: boolean;
+}
+
+interface AgendaEntry {
+  at: string;
+  kind: AgendaOwner | "cutoff";
+  html: string;
+  done: boolean;
+}
+
+export const COMPETITION_CLOSE = "2026-12-11T17:00:00.000Z";
+const BRASILIA = "America/Sao_Paulo";
+
+/** "09/12 qua 10:30" in Brasília time. */
+export function formatBrasilia(iso: string): string {
+  const d = new Date(iso);
+  const date = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRASILIA,
+    day: "2-digit",
+    month: "2-digit",
+  }).format(d);
+  const time = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRASILIA,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(d);
+  return `${date} ${time}`;
+}
+
+const brasiliaDay = (iso: string): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: BRASILIA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+
+/** Merges planned tasks with every open market's evidence cutoff, in time order. */
+export function buildAgenda(
+  input: DashboardInput,
+  submitted: Set<string>,
+  drafts: Map<string, Draft>,
+): AgendaEntry[] {
+  const now = input.generatedAt.getTime();
+  const entries: AgendaEntry[] = (input.agenda ?? []).map((task) => ({
+    at: task.at,
+    kind: task.owner,
+    html: t(escapeHtml(task.pt), escapeHtml(task.en)),
+    done: task.done === true,
+  }));
+  for (const m of input.markets) {
+    if (!m.evidenceOpen || m.status !== "open" || Date.parse(m.evidenceCutoffAt) <= now) continue;
+    const key = m.address.toLowerCase();
+    const state = submitted.has(key)
+      ? ` <span class="badge neutral">${t("Enviado", "Submitted")}</span>`
+      : drafts.has(key)
+        ? ` <span class="badge warn">${t("Rascunho", "Draft")}</span>`
+        : "";
+    entries.push({
+      at: m.evidenceCutoffAt,
+      kind: "cutoff",
+      html: `${t("Prazo de evidência", "Evidence cutoff")}: ${escapeHtml(m.question)}${state}`,
+      done: false,
+    });
+  }
+  entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.kind === "cutoff" ? 1 : -1));
+  return entries;
+}
+
+const OWNER: Record<AgendaEntry["kind"], { cls: string; pt: string; en: string }> = {
+  you: { cls: "you", pt: "Você", en: "You" },
+  claude: { cls: "claude", pt: "Claude", en: "Claude" },
+  milestone: { cls: "milestone", pt: "Marco", en: "Milestone" },
+  cutoff: { cls: "cutoff", pt: "Prazo", en: "Cutoff" },
+};
+
+function renderAgenda(entries: AgendaEntry[], now: Date): string {
+  const weekday = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRASILIA,
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+  });
+  const weekdayEn = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BRASILIA,
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+  });
+  const time = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRASILIA,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  let html = "";
+  let day = "";
+  for (const e of entries) {
+    const d = brasiliaDay(e.at);
+    if (d !== day) {
+      if (day) html += "</ol>";
+      day = d;
+      const when = new Date(e.at);
+      html += `<h3>${t(escapeHtml(weekday.format(when)), escapeHtml(weekdayEn.format(when)))}</h3><ol class="agenda">`;
+    }
+    const past = e.done || (Date.parse(e.at) < now.getTime() && e.kind === "cutoff");
+    const o = OWNER[e.kind];
+    html += `<li class="${o.cls}${past ? " past" : ""}"><time>${time.format(new Date(e.at))}</time><span class="owner ${o.cls}">${t(o.pt, o.en)}</span><span class="what">${e.html}</span></li>`;
+  }
+  if (day) html += "</ol>";
+  return `<section id="agenda">
+  <h2>${t("Agenda: próximas atividades (horário de Brasília)", "Agenda: next activities (Brasília time)")}</h2>
+  <p class="muted">${t(
+    "<b>Você</b>: o que depende de você. <b>Claude</b>: o que eu faço. <b>Prazo</b>: último momento para enviar evidência a um mercado. Itens concluídos ou prazos já vencidos aparecem esmaecidos.",
+    "<b>You</b>: what depends on you. <b>Claude</b>: what I do. <b>Cutoff</b>: last moment to send evidence to a market. Finished items and passed cutoffs are dimmed.",
+  )}</p>
+  ${html || `<p class="muted">${t("Nada agendado.", "Nothing scheduled.")}</p>`}
+</section>`;
 }
 
 export interface Summary {
@@ -223,7 +354,8 @@ export function renderDashboard(input: DashboardInput): string {
     })
     .join("");
 
-  const generated = input.generatedAt.toISOString().replace("T", " ").slice(0, 16);
+  const generated = `${formatBrasilia(input.generatedAt.toISOString())} (${t("Brasília", "Brasília")})`;
+  const agenda = renderAgenda(buildAgenda(input, submitted, draftByMarket), input.generatedAt);
 
   return `<!DOCTYPE html>
 <html lang="pt-BR" data-lang="pt">
@@ -237,19 +369,22 @@ export function renderDashboard(input: DashboardInput): string {
 <header>
   <div>
     <h1>Delphi Evidence Miner</h1>
-    <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} UTC · ${t("encerra em", "closes")} 2026-12-11 17:00 UTC</p>
+    <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatBrasilia(COMPETITION_CLOSE)} (Brasília)</p>
   </div>
   <div class="actions">
     <button type="button" id="lang" aria-label="Language">EN</button>
   </div>
 </header>
 <nav>
+  <a href="#agenda">${t("Agenda", "Agenda")}</a>
   <a href="#progress">${t("Progresso", "Progress")}</a>
   <a href="#submissions">${t("Submissões", "Submissions")}</a>
   <a href="#markets">${t("Mercados abertos", "Open markets")}</a>
   <a href="#rules">${t("Como funciona", "How it works")}</a>
 </nav>
 <main>
+${agenda}
+
 <section id="progress">
   <h2>${t("Progresso", "Progress")}</h2>
   <div class="tiles">${tiles}</div>
@@ -339,6 +474,21 @@ td a { color:var(--text); text-decoration:none; } td a:hover { color:var(--accen
 .flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; counter-reset:step; }
 .flow div { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; }
 .flow b { display:block; margin-bottom:4px; }
+ol.agenda { list-style:none; margin:0 0 8px; padding:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+ol.agenda li { display:grid; grid-template-columns:56px 84px 1fr; gap:12px; align-items:baseline; padding:9px 14px; border-bottom:1px solid var(--line); }
+ol.agenda li:last-child { border-bottom:none; }
+ol.agenda time { font-variant-numeric:tabular-nums; font-weight:650; }
+ol.agenda li.cutoff { font-size:13px; color:var(--muted); }
+ol.agenda li.cutoff time { font-weight:500; }
+ol.agenda li.you { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+ol.agenda li.milestone { font-weight:600; }
+ol.agenda li.past { opacity:.45; }
+.owner { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:2px 8px; border-radius:999px; text-align:center; }
+.owner.you { color:#fff; background:var(--accent); }
+.owner.claude { color:var(--neutral); background:var(--neutral-bg); }
+.owner.milestone { color:var(--good); background:var(--good-bg); }
+.owner.cutoff { color:var(--warn); background:var(--warn-bg); }
+@media (max-width:640px) { ol.agenda li { grid-template-columns:48px 1fr; } ol.agenda li .what { grid-column:1 / -1; } }
 .flow div::before { counter-increment:step; content:counter(step); display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:700; margin-bottom:6px; }
 dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; }
 dt { font-weight:600; } dd { margin:0; color:var(--text); }

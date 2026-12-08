@@ -9,6 +9,7 @@
  *   pnpm cli submit <research-dir>    gate, confirm, submit, wait, log
  *   pnpm cli status [submission-id]   recent results, or one result
  *   pnpm cli dashboard                write data/dashboard.html (progress + rules)
+ *   pnpm cli feedback <file.json>     send one feedback entry to Delphi (needs DELPHI_WALLET)
  *
  * A research dir holds `submission.json`:
  *   { "market": "0x…", "direction": "yes" | "no", "note": "note.md",
@@ -27,7 +28,8 @@ import {
 } from "./competition.ts";
 import { EvidenceApiError } from "@gensyn-ai/gensyn-delphi-sdk";
 import { describeError, evidenceClient, formatUsdc } from "./delphi.ts";
-import { renderDashboard, type Draft } from "./dashboard.ts";
+import { renderDashboard, type AgendaTask, type Draft } from "./dashboard.ts";
+import { sendFeedback, validateFeedback, type FeedbackEntry } from "./feedback.ts";
 import { checkSubmission, type GateResult } from "./gate.ts";
 import { Ledger } from "./ledger.ts";
 
@@ -72,6 +74,8 @@ async function main(argv: string[]): Promise<void> {
       return status(rest[0]);
     case "dashboard":
       return dashboard();
+    case "feedback":
+      return feedback(required(rest[0], "feedback JSON file"), rest.includes("--yes"));
     default:
       console.log(
         await readFile(new URL(import.meta.url), "utf8").then(
@@ -366,9 +370,40 @@ async function dashboard(): Promise<void> {
     directions,
     drafts,
     limits: limitsResult.data as unknown as Record<string, unknown>,
+    agenda: await readFile(join("data", "agenda.json"), "utf8")
+      .then((raw) => JSON.parse(raw) as AgendaTask[])
+      .catch(() => []),
   });
   await mkdir("data", { recursive: true });
   const out = resolve("data", "dashboard.html");
   await writeFile(out, html, "utf8");
   console.log(`wrote ${out}`);
+}
+
+async function feedback(file: string, yes: boolean): Promise<void> {
+  const entry = JSON.parse(await readFile(file, "utf8")) as FeedbackEntry;
+  const problems = validateFeedback(entry);
+  if (problems.length > 0) throw new Error(`invalid feedback: ${problems.join("; ")}`);
+  const apiKey = process.env["DELPHI_API_ACCESS_KEY"];
+  const wallet = process.env["DELPHI_WALLET"];
+  if (!apiKey) throw new Error("DELPHI_API_ACCESS_KEY is not set");
+  if (!wallet)
+    throw new Error("DELPHI_WALLET is not set (the Delphi wallet the API key was created with)");
+
+  console.log(`area   ${entry.area}\ntitle  ${entry.title ?? "-"}\n\n${entry.text}\n`);
+  if (!yes) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question("Send this feedback? Type 'send' to confirm: ");
+    rl.close();
+    if (answer.trim() !== "send") return console.log("cancelled; nothing was sent");
+  }
+  const { id, createdAt } = await sendFeedback(entry, apiKey, wallet);
+  await ledger.append({
+    at: createdAt,
+    event: "feedback",
+    market: entry.marketId ?? "-",
+    feedbackId: id,
+    file,
+  });
+  console.log(`sent feedback ${id} at ${createdAt}`);
 }
