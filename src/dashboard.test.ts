@@ -144,3 +144,31 @@ describe("agenda", () => {
     expect(entries[0]?.html).not.toContain("<b>x");
   });
 });
+
+describe("decision time and feedback", () => {
+  it("shows a decide-by time two hours before each cutoff", () => {
+    const entries = buildAgenda(input(), new Set(), new Map());
+    // cutoff 2026-12-09T12:00Z is 08:00 in Campo Grande, so decide by 06:00
+    expect(entries[0]?.html).toContain("06:00");
+  });
+
+  it("lists feedback drafts as sent or pending", () => {
+    const html = renderDashboard(
+      input({
+        feedback: [
+          {
+            file: "data/feedback/01-a.json",
+            area: "api",
+            title: "First issue",
+            sent: { id: "f1", createdAt: "2026-12-09T01:00:00.000Z" },
+          },
+          { file: "data/feedback/02-b.json", area: "docs", title: "Second issue", sent: null },
+        ],
+      }),
+    );
+    expect(html).toContain('id="feedback"');
+    expect(html).toContain("First issue");
+    expect(html).toContain("pnpm cli feedback data/feedback/02-b.json");
+    expect(html).not.toContain("pnpm cli feedback data/feedback/01-a.json");
+  });
+});

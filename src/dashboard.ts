@@ -26,7 +26,19 @@ export interface DashboardInput {
   limits: Record<string, unknown> | null;
   /** Planned tasks, kept privately in data/agenda.json. */
   agenda?: AgendaTask[];
+  /** Feedback drafts in data/feedback and whether each one was sent. */
+  feedback?: FeedbackStatus[];
 }
+
+export interface FeedbackStatus {
+  file: string;
+  area: string;
+  title: string;
+  sent: { id: string; createdAt: string } | null;
+}
+
+/** Time we keep before a cutoff to research, gate and get the user's approval. */
+export const DECISION_LEAD_MS = 2 * 3_600_000;
 
 export type AgendaOwner = "you" | "claude" | "milestone";
 
@@ -100,7 +112,7 @@ export function buildAgenda(
     entries.push({
       at: m.evidenceCutoffAt,
       kind: "cutoff",
-      html: `${t("Prazo de evidência", "Evidence cutoff")}: ${escapeHtml(m.question)}${state}`,
+      html: `${escapeHtml(m.question)}${state}<span class="decide">${t("decidir até", "decide by")} <b>${formatLocal(new Date(Date.parse(m.evidenceCutoffAt) - DECISION_LEAD_MS).toISOString()).slice(6)}</b> · ${t("prazo final da Delphi", "Delphi's hard cutoff")} ${formatLocal(m.evidenceCutoffAt).slice(6)}</span>`,
       done: false,
     });
   }
@@ -112,7 +124,7 @@ const OWNER: Record<AgendaEntry["kind"], { cls: string; pt: string; en: string }
   you: { cls: "you", pt: "Você", en: "You" },
   claude: { cls: "claude", pt: "Claude", en: "Claude" },
   milestone: { cls: "milestone", pt: "Marco", en: "Milestone" },
-  cutoff: { cls: "cutoff", pt: "Prazo", en: "Cutoff" },
+  cutoff: { cls: "cutoff", pt: "Prazo Delphi", en: "Delphi cutoff" },
 };
 
 function renderAgenda(entries: AgendaEntry[], now: Date): string {
@@ -151,9 +163,15 @@ function renderAgenda(entries: AgendaEntry[], now: Date): string {
   if (day) html += "</ol>";
   return `<section id="agenda">
   <h2>${t(`Agenda: próximas atividades (horário de ${ZONE_LABEL})`, `Agenda: next activities (${ZONE_LABEL} time)`)}</h2>
+  <p class="muted">${t("Três tipos de linha:", "Three kinds of row:")}</p>
+  <ul class="legend">
+    <li><span class="owner you">${t("Você", "You")}</span> ${t("uma ação sua: aprovar e enviar uma evidência, rodar um comando, preencher o BUIDL.", "an action for you: approve and submit evidence, run a command, fill in the BUIDL.")}</li>
+    <li><span class="owner claude">Claude</span> ${t("o que eu faço sozinho: pesquisar, preparar e verificar notas, checar fatos agendados. Quando houver algo para enviar, eu peço a sua aprovação.", "what I do on my own: research, draft and gate notes, run scheduled checks. When there is something to submit, I ask for your approval.")}</li>
+    <li><span class="owner cutoff">${t("Prazo Delphi", "Delphi cutoff")}</span> ${t("o horário oficial em que o mercado <b>para de aceitar evidências</b>. Não é uma tarefa: é um limite. Na linha aparece também <b>decidir até</b>, 2 horas antes, que é o último horário seguro para você me pedir aquele mercado ou aprovar uma nota.", "the official time the market <b>stops accepting evidence</b>. It is not a task, it is a limit. Each row also shows <b>decide by</b>, 2 hours earlier: the last safe time to ask me for that market or approve a note.")}</li>
+  </ul>
   <p class="muted">${t(
-    "<b>Você</b>: o que depende de você. <b>Claude</b>: o que eu faço. <b>Prazo</b>: último momento para enviar evidência a um mercado. Itens concluídos ou prazos já vencidos aparecem esmaecidos.",
-    "<b>You</b>: what depends on you. <b>Claude</b>: what I do. <b>Cutoff</b>: last moment to send evidence to a market. Finished items and passed cutoffs are dimmed.",
+    "Você não precisa pedir cada envio: eu pesquiso por conta própria, sigo a ordem dos prazos e chamo você quando uma nota estiver pronta. Se quiser um mercado específico, peça antes do “decidir até”. Itens concluídos e prazos vencidos aparecem esmaecidos.",
+    "You don't need to request each submission: I research on my own in cutoff order and call you when a note is ready. If you want a specific market, ask before its “decide by” time. Finished items and passed cutoffs are dimmed.",
   )}</p>
   ${html || `<p class="muted">${t("Nada agendado.", "Nothing scheduled.")}</p>`}
 </section>`;
@@ -263,6 +281,35 @@ function tile(
 function progress(value: number, max: number): string {
   const pct = Math.min(100, Math.round((value / max) * 100));
   return `<div class="meter" role="img" aria-label="${value} / ${max}"><div style="width:${pct}%"></div></div>`;
+}
+
+function renderFeedback(items: FeedbackStatus[]): string {
+  const sent = items.filter((f) => f.sent !== null).length;
+  const rows = items
+    .map(
+      (f) => `<tr>
+      <td>${escapeHtml(f.title)}</td>
+      <td><code>${escapeHtml(f.area)}</code></td>
+      <td>${
+        f.sent
+          ? `<span class="badge good"><span aria-hidden="true">✓</span> ${t("Enviado", "Sent")}</span> <span class="muted">${formatLocal(f.sent.createdAt)}</span>`
+          : `<span class="badge warn"><span aria-hidden="true">…</span> ${t("Pendente", "Pending")}</span>`
+      }</td>
+      <td>${f.sent ? `<code class="muted">${escapeHtml(f.sent.id)}</code>` : `<code>! pnpm cli feedback ${escapeHtml(f.file)}</code>`}</td>
+    </tr>`,
+    )
+    .join("");
+  return `<section id="feedback">
+  <h2>${t("Relatos de feedback para a Delphi", "Feedback reports to Delphi")} <small class="muted">${sent} / ${items.length} ${t("enviados", "sent")}</small></h2>
+  <p class="muted">${t(
+    "Vão pela API oficial de feedback direto para a equipe da Delphi/Gensyn, privados e ligados à sua carteira. Os 5 relatos mais úteis da competição ganham US$ 250 cada. Para enviar um pendente, rode o comando da última coluna (ele pede que você digite <code>send</code>).",
+    "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To send a pending one, run the command in the last column (it asks you to type <code>send</code>).",
+  )}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Comando / ID", "Command / ID")}</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="4" class="muted">${t("Nenhum relato preparado.", "No reports drafted.")}</td></tr>`}</tbody>
+  </table></div>
+</section>`;
 }
 
 export function renderDashboard(input: DashboardInput): string {
@@ -381,6 +428,7 @@ export function renderDashboard(input: DashboardInput): string {
   <a href="#agenda">${t("Agenda", "Agenda")}</a>
   <a href="#progress">${t("Progresso", "Progress")}</a>
   <a href="#submissions">${t("Submissões", "Submissions")}</a>
+  <a href="#feedback">${t("Feedback", "Feedback")}</a>
   <a href="#markets">${t("Mercados abertos", "Open markets")}</a>
   <a href="#rules">${t("Como funciona", "How it works")}</a>
 </nav>
@@ -403,6 +451,8 @@ ${agenda}
     <tbody>${subRows || `<tr><td colspan="7" class="muted">${t("Nenhuma submissão ainda.", "No submissions yet.")}</td></tr>`}</tbody>
   </table></div>
 </section>
+
+${renderFeedback(input.feedback ?? [])}
 
 <section id="markets">
   <h2>${t("Mercados abertos para evidência", "Markets open for evidence")}</h2>
@@ -485,6 +535,12 @@ ol.agenda li.cutoff time { font-weight:500; }
 ol.agenda li.you { background:color-mix(in srgb, var(--accent) 7%, transparent); }
 ol.agenda li.milestone { font-weight:600; }
 ol.agenda li.past { opacity:.45; }
+ol.agenda .decide { display:block; font-size:12px; margin-top:2px; color:var(--text); }
+ul.legend { list-style:none; padding:0; margin:6px 0 10px; display:grid; gap:6px; }
+ul.legend li { display:flex; gap:10px; align-items:baseline; }
+ul.legend .owner { flex:0 0 auto; min-width:96px; }
+h2 small { font-size:14px; font-weight:500; margin-left:8px; }
+code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
 .owner { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:2px 8px; border-radius:999px; text-align:center; }
 .owner.you { color:#fff; background:var(--accent); }
 .owner.claude { color:var(--neutral); background:var(--neutral-bg); }

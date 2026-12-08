@@ -28,8 +28,8 @@ import {
 } from "./competition.ts";
 import { EvidenceApiError } from "@gensyn-ai/gensyn-delphi-sdk";
 import { describeError, evidenceClient, formatUsdc } from "./delphi.ts";
-import { renderDashboard, type AgendaTask, type Draft } from "./dashboard.ts";
-import { sendFeedback, validateFeedback, type FeedbackEntry } from "./feedback.ts";
+import { renderDashboard, type AgendaTask, type Draft, type FeedbackStatus } from "./dashboard.ts";
+import { listMyFeedback, sendFeedback, validateFeedback, type FeedbackEntry } from "./feedback.ts";
 import { checkSubmission, type GateResult } from "./gate.ts";
 import { Ledger } from "./ledger.ts";
 
@@ -373,6 +373,7 @@ async function dashboard(): Promise<void> {
     agenda: await readFile(join("data", "agenda.json"), "utf8")
       .then((raw) => JSON.parse(raw) as AgendaTask[])
       .catch(() => []),
+    feedback: await feedbackStatuses(),
   });
   await mkdir("data", { recursive: true });
   const out = resolve("data", "dashboard.html");
@@ -406,4 +407,30 @@ async function feedback(file: string, yes: boolean): Promise<void> {
     file,
   });
   console.log(`sent feedback ${id} at ${createdAt}`);
+}
+
+/** Drafts in data/feedback matched to sent entries (API by title, else the local log by file). */
+async function feedbackStatuses(): Promise<FeedbackStatus[]> {
+  const dir = join("data", "feedback");
+  const files = (await readdir(dir).catch(() => [] as string[]))
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+  const apiKey = process.env["DELPHI_API_ACCESS_KEY"] ?? "";
+  const sent = await listMyFeedback(apiKey).catch(() => []);
+  const logged = (await ledger.records()).filter((r) => r["event"] === "feedback");
+  const out: FeedbackStatus[] = [];
+  for (const name of files) {
+    const file = `${dir}/${name}`;
+    const entry = JSON.parse(await readFile(join(dir, name), "utf8")) as FeedbackEntry;
+    const title = entry.title ?? name;
+    const fromApi = sent.find((s) => s.title === entry.title);
+    const fromLog = logged.find((r) => String(r["file"]).replaceAll("\\", "/") === file);
+    const match = fromApi
+      ? { id: fromApi.id, createdAt: fromApi.createdAt }
+      : fromLog
+        ? { id: String(fromLog["feedbackId"]), createdAt: fromLog.at }
+        : null;
+    out.push({ file, area: entry.area, title, sent: match });
+  }
+  return out;
 }

@@ -61,3 +61,20 @@ export async function sendFeedback(
   if (res.status !== 201) throw new Error(`feedback: HTTP ${res.status} ${body.slice(0, 300)}`);
   return JSON.parse(body) as { id: string; createdAt: string };
 }
+
+export interface SentFeedback {
+  id: string;
+  createdAt: string;
+  title?: string;
+}
+
+/** The account's own entries, newest first. */
+export async function listMyFeedback(
+  apiKey: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<SentFeedback[]> {
+  const res = await fetchFn(`${FEEDBACK_URL}?mine=1`, { headers: { "x-api-key": apiKey } });
+  if (!res.ok) throw new Error(`feedback list: HTTP ${res.status}`);
+  const body = (await res.json()) as SentFeedback[] | { items?: SentFeedback[] };
+  return Array.isArray(body) ? body : (body.items ?? []);
+}
