@@ -418,6 +418,9 @@ async function feedbackStatuses(): Promise<FeedbackStatus[]> {
   const apiKey = process.env["DELPHI_API_ACCESS_KEY"] ?? "";
   const sent = await listMyFeedback(apiKey).catch(() => []);
   const logged = (await ledger.records()).filter((r) => r["event"] === "feedback");
+  const notes = await readFile(join("data", "feedback-notes.json"), "utf8")
+    .then((raw) => JSON.parse(raw) as Record<string, { pt: string; en: string }>)
+    .catch(() => ({}) as Record<string, { pt: string; en: string }>);
   const out: FeedbackStatus[] = [];
   for (const name of files) {
     const file = `${dir}/${name}`;
@@ -430,7 +433,8 @@ async function feedbackStatuses(): Promise<FeedbackStatus[]> {
       : fromLog
         ? { id: String(fromLog["feedbackId"]), createdAt: fromLog.at }
         : null;
-    out.push({ file, area: entry.area, title, sent: match });
+    const explain = notes[name];
+    out.push({ file, area: entry.area, title, sent: match, ...(explain ? { explain } : {}) });
   }
   return out;
 }

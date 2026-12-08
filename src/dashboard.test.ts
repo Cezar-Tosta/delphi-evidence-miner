@@ -172,3 +172,23 @@ describe("decision time and feedback", () => {
     expect(html).not.toContain("pnpm cli feedback data/feedback/01-a.json");
   });
 });
+
+describe("feedback explanations", () => {
+  it("renders an escaped plain-language explanation under a report", () => {
+    const html = renderDashboard(
+      input({
+        feedback: [
+          {
+            file: "data/feedback/01-a.json",
+            area: "api",
+            title: "First issue",
+            sent: null,
+            explain: { pt: "Explicação <simples>", en: "Simple <explanation>" },
+          },
+        ],
+      }),
+    );
+    expect(html).toContain("Explicação &lt;simples&gt;");
+    expect(html).toContain("<details");
+  });
+});

@@ -35,6 +35,8 @@ export interface FeedbackStatus {
   area: string;
   title: string;
   sent: { id: string; createdAt: string } | null;
+  /** Plain-language explanation for the dashboard, from data/feedback-notes.json. */
+  explain?: { pt: string; en: string };
 }
 
 /** Time we keep before a cutoff to research, gate and get the user's approval. */
@@ -283,12 +285,23 @@ function progress(value: number, max: number): string {
   return `<div class="meter" role="img" aria-label="${value} / ${max}"><div style="width:${pct}%"></div></div>`;
 }
 
+/** Escapes text and turns blank-line-separated blocks into paragraphs; "**x**" becomes bold. */
+const paragraphs = (text: string): string =>
+  text
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${escapeHtml(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</p>`)
+    .join("");
+
 function renderFeedback(items: FeedbackStatus[]): string {
   const sent = items.filter((f) => f.sent !== null).length;
   const rows = items
     .map(
       (f) => `<tr>
-      <td>${escapeHtml(f.title)}</td>
+      <td>${escapeHtml(f.title)}${
+        f.explain
+          ? `<details class="explain"><summary>${t("Explicação simples", "Plain explanation")}</summary>${t(paragraphs(f.explain.pt), paragraphs(f.explain.en))}</details>`
+          : ""
+      }</td>
       <td><code>${escapeHtml(f.area)}</code></td>
       <td>${
         f.sent
@@ -536,6 +549,9 @@ ol.agenda li.you { background:color-mix(in srgb, var(--accent) 7%, transparent);
 ol.agenda li.milestone { font-weight:600; }
 ol.agenda li.past { opacity:.45; }
 ol.agenda .decide { display:block; font-size:12px; margin-top:2px; color:var(--text); }
+details.explain { margin-top:6px; }
+details.explain summary { cursor:pointer; color:var(--accent); font-size:13px; font-weight:600; }
+details.explain p { margin:6px 0; font-size:14px; max-width:70ch; }
 ul.legend { list-style:none; padding:0; margin:6px 0 10px; display:grid; gap:6px; }
 ul.legend li { display:flex; gap:10px; align-items:baseline; }
 ul.legend .owner { flex:0 0 auto; min-width:96px; }
