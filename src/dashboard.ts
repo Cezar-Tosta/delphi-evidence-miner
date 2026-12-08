@@ -519,6 +519,7 @@ ${RULES}
 </main>
 <button type="button" id="top-btn" aria-label="Top">↑</button>
 <script>
+(() => {
   const root = document.documentElement, btn = document.getElementById("lang");
   const set = (l) => { root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; localStorage.setItem("lang", l); };
   set(localStorage.getItem("lang") || "pt");
@@ -530,9 +531,10 @@ ${RULES}
     if (visible[0]) activate(visible[0].target.id);
   }, { rootMargin: "-80px 0px -60% 0px" });
   document.querySelectorAll("main > section[id]").forEach((sec) => spy.observe(sec));
-  const top = document.getElementById("top-btn");
-  addEventListener("scroll", () => top.classList.toggle("show", scrollY > 600), { passive: true });
-  top.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+  const topBtn = document.getElementById("top-btn");
+  addEventListener("scroll", () => topBtn.classList.toggle("show", scrollY > 600), { passive: true });
+  topBtn.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+})();
 </script>
 </body>
 </html>`;

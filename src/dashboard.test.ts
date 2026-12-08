@@ -221,3 +221,13 @@ describe("navigation", () => {
     expect(chip).not.toContain("Tarefa antiga");
   });
 });
+
+describe("inline script", () => {
+  it("keeps its variables out of the global scope", () => {
+    const html = renderDashboard(input());
+    const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1]?.trim() ?? "";
+    // A top-level `const top` (or any name window already owns) is a SyntaxError that kills the whole script.
+    expect(script.startsWith("(() => {")).toBe(true);
+    expect(script.endsWith("})();")).toBe(true);
+  });
+});
