@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import type { CompetitionMarket } from "./competition.ts";
+import { escapeHtml, renderDashboard, summarize, type DashboardInput } from "./dashboard.ts";
+
+const market = (address: string, over: Partial<CompetitionMarket> = {}): CompetitionMarket => ({
+  address,
+  question: `Question for ${address}?`,
+  delphiUrl: "https://delphi.fyi/market/x",
+  category: "votes_government",
+  marketTier: "A",
+  wave: 1,
+  status: "open",
+  odds: { yes: 0.5, no: 0.5 },
+  closesAt: "2026-12-10T00:00:00.000Z",
+  evidenceCutoffAt: "2026-12-09T12:00:00.000Z",
+  pots: { judgement: "20000000", settlement: "30000000" },
+  evidenceOpen: true,
+  potsRemaining: { judgement: "15000000", settlement: "30000000" },
+  listedAt: "2026-12-01T00:00:00.000Z",
+  resolutionCriteria: "",
+  dataSources: [],
+  settled: null,
+  ...over,
+});
+
+const line = (
+  marketAddress: string,
+  verdict: string | null,
+  amount = "0",
+  settlementUpTo = "0",
+) => ({
+  marketAddress,
+  status: "judged",
+  verdict,
+  reason: "reason",
+  bounty: { amount, state: amount === "0" ? ("none" as const) : ("held" as const) },
+  settlementUpTo,
+});
+
+const sub = (id: string, status: "judged" | "queued", lines: ReturnType<typeof line>[]) => ({
+  id,
+  createdAt: "2026-12-08T20:00:00.000Z",
+  agentId: "a",
+  note: null,
+  links: [],
+  files: [],
+  status,
+  markets: lines,
+});
+
+const input = (over: Partial<DashboardInput> = {}): DashboardInput => ({
+  generatedAt: new Date("2026-12-08T22:00:00.000Z"),
+  markets: [market("0xaaa"), market("0xbbb"), market("0xccc")],
+  submissions: [
+    sub("s1", "judged", [line("0xaaa", "accepted", "2500000", "4000000")]),
+    sub("s2", "judged", [line("0xbbb", "duplicate")]),
+    sub("s3", "queued", [line("0xccc", null)]),
+  ],
+  directions: { "0xaaa": "no", "0xbbb": "yes" },
+  drafts: [{ dir: "research/x", market: "0xccc", direction: "no" }],
+  limits: null,
+  ...over,
+});
+
+describe("summarize", () => {
+  it("adds bounties and settlement ceilings in USDC", () => {
+    const s = summarize(input());
+    expect(s.judgementUsdc).toBe(2.5);
+    expect(s.settlementUpToUsdc).toBe(4);
+  });
+
+  it("counts judged submissions and markets toward the prize minimum", () => {
+    const s = summarize(input());
+    expect(s.total).toBe(3);
+    expect(s.judged).toBe(2);
+    expect(s.judgedMarkets).toBe(2);
+  });
+
+  it("excludes manipulation verdicts from the prize minimum", () => {
+    const s = summarize(
+      input({ submissions: [sub("m", "judged", [line("0xaaa", "manipulation")])] }),
+    );
+    expect(s.judged).toBe(0);
+  });
+});
+
+describe("renderDashboard", () => {
+  it("escapes untrusted text from the API and the market list", () => {
+    const html = renderDashboard(
+      input({ markets: [market("0xaaa", { question: "<script>alert(1)</script>" })] }),
+    );
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("produces a complete document with the rules section", () => {
+    const html = renderDashboard(input());
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(html).toContain('id="rules"');
+  });
+});
+
+describe("escapeHtml", () => {
+  it("escapes the five significant characters", () => {
+    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
+      "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;",
+    );
+  });
+});
