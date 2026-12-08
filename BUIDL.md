@@ -105,7 +105,7 @@ Running the agent live surfaced issues that were reported through the official f
 - The SDK's `EvidenceLimits` type omits `standing` and `duplicateRefundsLeft`, and the Restricted-tier rules behind `yield` and `reputation` are undocumented.
 - `duplicate` verdicts don't say whether the forecaster or another entrant already had the fact; `below_minimum` lines get a boilerplate reason.
 
-See [FINDINGS.md](https://github.com/Cezar-Tosta/delphi-evidence-miner/blob/main/FINDINGS.md) for details and strategy lessons.
+See [FINDINGS.md](https://github.com/Cezar-Tosta/delphi-evidence-miner/blob/main/FINDINGS.md) for details.
 
 ## Hackathon requirements
 

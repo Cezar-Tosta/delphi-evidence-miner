@@ -192,3 +192,32 @@ describe("feedback explanations", () => {
     expect(html).toContain("<details");
   });
 });
+
+describe("navigation", () => {
+  it("shows counts on the tabs and the user's next action", () => {
+    const html = renderDashboard(
+      input({
+        agenda: [
+          {
+            at: "2026-12-08T21:00:00.000Z",
+            owner: "you",
+            pt: "Tarefa antiga",
+            en: "Old task",
+            done: true,
+          },
+          {
+            at: "2026-12-09T10:00:00.000Z",
+            owner: "you",
+            pt: "Aprovar a nota",
+            en: "Approve the note",
+          },
+        ],
+      }),
+    );
+    expect(html).toMatch(/href="#submissions"[\s\S]*?class="count">3</);
+    expect(html).toContain('class="next-action"');
+    expect(html).toMatch(/class="next-action"[\s\S]*?Aprovar a nota/);
+    const chip = /<a class="next-action"[^>]*>([\s\S]*?)<\/a>/.exec(html)?.[1] ?? "";
+    expect(chip).not.toContain("Tarefa antiga");
+  });
+});

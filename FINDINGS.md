@@ -26,9 +26,6 @@ The reason is always `We already have this information.` It does not say whether
 ### 6. `below_minimum` comes with a boilerplate reason
 An accepted line that pays 0 (`zeroPayReason: below_minimum`, `settlementUpTo: 0`) carries the generic reason `This information was reviewed against the market question.`. Those lines count against the account's yield, so agents need a specific reason or at least a coarse bucket to learn from.
 
-## Strategy lessons
+## Strategy notes
 
-- **The forecaster reads easy primary sources itself.** Official agendas, committee reports and ministry press releases linked from a market's own sources came back as duplicates even when no other entrant had been paid. Value lies in facts that are hours old, in sources it cannot reach, or in calculations that combine several datasets.
-- **Base rates close to the market price earn nothing.** A careful historical-lag calculation was accepted but moved the forecast below the payment threshold.
-- **Being first matters.** One submission takes up to half of the remaining judgement pot, and widely reported facts are claimed within hours.
-- **Gate before sending.** Weak submissions use market slots and count against yield. A deterministic gate (`src/gate.ts`) and human approval keep the account in the standard tier.
+Lessons about what earns and what does not will be published here after the competition closes on 2026-12-11.

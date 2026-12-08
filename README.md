@@ -11,7 +11,7 @@ The agent finds **dated, sourced facts that Delphi's forecaster has not priced y
 - **Fresh primary records**: legislative agendas, release tags and pipelines, official gazettes.
 - **Quality gate before every submission**: one fact per submission, a primary source, the resolution criterion it bears on, a direction locked per market, and no opinion or instructions to the judge.
 
-See [FINDINGS.md](FINDINGS.md) for platform issues found while running the agent live and the strategy lessons learned. The detailed strategy write-up will be published after the competition closes on 2026-12-11.
+See [FINDINGS.md](FINDINGS.md) for platform issues found while running the agent live. Strategy lessons and the detailed write-up will be published after the competition closes on 2026-12-11.
 
 ## Usage
 

@@ -325,6 +325,49 @@ function renderFeedback(items: FeedbackStatus[]): string {
 </section>`;
 }
 
+const TABS: { id: string; pt: string; en: string }[] = [
+  { id: "agenda", pt: "Agenda", en: "Agenda" },
+  { id: "progress", pt: "Progresso", en: "Progress" },
+  { id: "submissions", pt: "Submissões", en: "Submissions" },
+  { id: "feedback", pt: "Feedback", en: "Feedback" },
+  { id: "markets", pt: "Mercados", en: "Markets" },
+  { id: "rules", pt: "Como funciona", en: "How it works" },
+];
+
+/** Sticky navigation: section tabs with counts, the user's next action and the language toggle. */
+function renderNav(
+  input: DashboardInput,
+  s: Summary,
+  openMarkets: number,
+  agenda: AgendaEntry[],
+): string {
+  const feedback = input.feedback ?? [];
+  const counts: Record<string, string> = {
+    progress: `${s.judged}/${PRIZE_MIN_JUDGED}`,
+    submissions: String(s.total),
+    feedback: `${feedback.filter((f) => f.sent !== null).length}/${feedback.length}`,
+    markets: String(openMarkets),
+  };
+  const tabs = TABS.map(
+    (tab) =>
+      `<a href="#${tab.id}" data-tab="${tab.id}">${t(tab.pt, tab.en)}${
+        counts[tab.id] === undefined ? "" : ` <span class="count">${counts[tab.id]}</span>`
+      }</a>`,
+  ).join("");
+
+  // The user's earliest unfinished task that is not more than an hour overdue.
+  const horizon = input.generatedAt.getTime() - 3_600_000;
+  const next = agenda.find((e) => e.kind === "you" && !e.done && Date.parse(e.at) >= horizon);
+  const nextHtml = next
+    ? `<a class="next-action" href="#agenda"><span class="next-label">${t("Sua próxima ação", "Your next action")}</span> <b>${formatLocal(next.at)}</b> <span class="next-text">${next.html}</span></a>`
+    : "";
+
+  return `<div class="navbar"><nav aria-label="${"Sections"}">
+  <div class="tabs">${tabs}</div>
+  <div class="nav-right">${nextHtml}<button type="button" id="lang" aria-label="Language">EN</button></div>
+</nav></div>`;
+}
+
 export function renderDashboard(input: DashboardInput): string {
   const s = summarize(input);
   const byAddress = new Map(input.markets.map((m) => [m.address.toLowerCase(), m]));
@@ -417,7 +460,9 @@ export function renderDashboard(input: DashboardInput): string {
     .join("");
 
   const generated = `${formatLocal(input.generatedAt.toISOString())} (${ZONE_LABEL})`;
-  const agenda = renderAgenda(buildAgenda(input, submitted, draftByMarket), input.generatedAt);
+  const agendaEntries = buildAgenda(input, submitted, draftByMarket);
+  const agenda = renderAgenda(agendaEntries, input.generatedAt);
+  const nav = renderNav(input, s, ranked.length, agendaEntries);
 
   return `<!DOCTYPE html>
 <html lang="pt-BR" data-lang="pt">
@@ -429,22 +474,10 @@ export function renderDashboard(input: DashboardInput): string {
 </head>
 <body>
 <header>
-  <div>
-    <h1>Delphi Evidence Miner</h1>
-    <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatLocal(COMPETITION_CLOSE)} (${ZONE_LABEL})</p>
-  </div>
-  <div class="actions">
-    <button type="button" id="lang" aria-label="Language">EN</button>
-  </div>
+  <h1>Delphi Evidence Miner</h1>
+  <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatLocal(COMPETITION_CLOSE)} (${ZONE_LABEL})</p>
 </header>
-<nav>
-  <a href="#agenda">${t("Agenda", "Agenda")}</a>
-  <a href="#progress">${t("Progresso", "Progress")}</a>
-  <a href="#submissions">${t("Submissões", "Submissions")}</a>
-  <a href="#feedback">${t("Feedback", "Feedback")}</a>
-  <a href="#markets">${t("Mercados abertos", "Open markets")}</a>
-  <a href="#rules">${t("Como funciona", "How it works")}</a>
-</nav>
+${nav}
 <main>
 ${agenda}
 
@@ -484,11 +517,22 @@ ${renderFeedback(input.feedback ?? [])}
 
 ${RULES}
 </main>
+<button type="button" id="top-btn" aria-label="Top">↑</button>
 <script>
   const root = document.documentElement, btn = document.getElementById("lang");
   const set = (l) => { root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; localStorage.setItem("lang", l); };
   set(localStorage.getItem("lang") || "pt");
   btn.addEventListener("click", () => set(root.dataset.lang === "pt" ? "en" : "pt"));
+  const links = new Map([...document.querySelectorAll(".tabs a")].map((a) => [a.dataset.tab, a]));
+  const activate = (id) => links.forEach((a, key) => { a.classList.toggle("active", key === id); if (key === id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  const spy = new IntersectionObserver((entries) => {
+    const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (visible[0]) activate(visible[0].target.id);
+  }, { rootMargin: "-80px 0px -60% 0px" });
+  document.querySelectorAll("main > section[id]").forEach((sec) => spy.observe(sec));
+  const top = document.getElementById("top-btn");
+  addEventListener("scroll", () => top.classList.toggle("show", scrollY > 600), { passive: true });
+  top.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
 </script>
 </body>
 </html>`;
@@ -502,13 +546,32 @@ const CSS = `
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
 html[data-lang="pt"] .l-en, html[data-lang="en"] .l-pt { display:none; }
-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:28px 32px 8px; max-width:1200px; margin:0 auto; }
+header { padding:28px 32px 12px; max-width:1200px; margin:0 auto; }
+header p { margin:6px 0 0; }
 h1 { margin:0; font-size:26px; letter-spacing:-0.01em; }
 h2 { font-size:19px; margin:0 0 12px; }
 h3 { font-size:16px; margin:22px 0 6px; }
-nav { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 32px; display:flex; gap:20px; max-width:1200px; margin:0 auto; }
-nav a { color:var(--muted); text-decoration:none; font-weight:500; }
-nav a:hover { color:var(--text); }
+.navbar { position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+.navbar nav { max-width:1200px; margin:0 auto; padding:8px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.tabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.tabs { flex:1 1 auto; min-width:0; }
+.tabs a { flex:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted); text-decoration:none; font-weight:550; font-size:14px; padding:7px 12px; border-radius:999px; transition:background .15s,color .15s; }
+.tabs a:hover { color:var(--text); background:var(--neutral-bg); }
+.tabs a.active { color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+.tabs .count { font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; padding:1px 7px; border-radius:999px; background:var(--neutral-bg); color:var(--neutral); }
+.tabs a.active .count { background:var(--accent); color:#fff; }
+.nav-right { flex:0 1 auto; display:flex; align-items:center; gap:10px; min-width:0; }
+.next-action { display:flex; align-items:baseline; gap:6px; max-width:340px; min-width:0; text-decoration:none; color:var(--text); background:color-mix(in srgb, var(--accent) 8%, var(--surface)); border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius:10px; padding:5px 10px; font-size:13px; }
+.next-action:hover { border-color:var(--accent); }
+.next-action b { white-space:nowrap; }
+.next-label { color:var(--accent); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+.next-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.next-text .decide { display:none; }
+section { scroll-margin-top:72px; }
+#top-btn { position:fixed; right:20px; bottom:20px; width:40px; height:40px; border-radius:50%; padding:0; box-shadow:0 2px 10px rgba(0,0,0,.12); opacity:0; pointer-events:none; transition:opacity .2s; }
+#top-btn.show { opacity:1; pointer-events:auto; }
+@media (max-width:900px) { .next-action { display:none; } }
 main { max-width:1200px; margin:0 auto; padding:8px 32px 64px; }
 section { margin-top:32px; }
 .muted { color:var(--muted); }
@@ -540,7 +603,7 @@ td a { color:var(--text); text-decoration:none; } td a:hover { color:var(--accen
 .flow div { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; }
 .flow b { display:block; margin-bottom:4px; }
 ol.agenda { list-style:none; margin:0 0 8px; padding:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-ol.agenda li { display:grid; grid-template-columns:56px 84px 1fr; gap:12px; align-items:baseline; padding:9px 14px; border-bottom:1px solid var(--line); }
+ol.agenda li { display:grid; grid-template-columns:56px 84px minmax(0,1fr); gap:12px; align-items:baseline; padding:9px 14px; border-bottom:1px solid var(--line); }
 ol.agenda li:last-child { border-bottom:none; }
 ol.agenda time { font-variant-numeric:tabular-nums; font-weight:650; }
 ol.agenda li.cutoff { font-size:13px; color:var(--muted); }
@@ -562,7 +625,7 @@ code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.
 .owner.claude { color:var(--neutral); background:var(--neutral-bg); }
 .owner.milestone { color:var(--good); background:var(--good-bg); }
 .owner.cutoff { color:var(--warn); background:var(--warn-bg); }
-@media (max-width:640px) { ol.agenda li { grid-template-columns:48px 1fr; } ol.agenda li .what { grid-column:1 / -1; } }
+@media (max-width:640px) { ol.agenda li { grid-template-columns:48px minmax(0,1fr); justify-items:start; } ol.agenda li .what { grid-column:1 / -1; } }
 ol.story { list-style:none; counter-reset:story; margin:0 0 20px; padding:0; display:grid; gap:10px; }
 ol.story li { counter-increment:story; position:relative; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 18px 12px 58px; }
 ol.story li::before { content:counter(story); position:absolute; left:16px; top:14px; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; }
@@ -574,7 +637,7 @@ ol.story p { margin:4px 0; }
 .flow div::before { counter-increment:step; content:counter(step); display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:700; margin-bottom:6px; }
 dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; }
 dt { font-weight:600; } dd { margin:0; color:var(--text); }
-@media (max-width:640px) { header, nav, main { padding-left:16px; padding-right:16px; } dl { grid-template-columns:1fr; } }
+@media (max-width:640px) { header, .navbar nav, main { padding-left:16px; padding-right:16px; } dl { grid-template-columns:1fr; } }
 `;
 
 /** One step of the plain-language walkthrough: what happens, an analogy and a concrete example. */
