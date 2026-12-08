@@ -491,15 +491,148 @@ ol.agenda li.past { opacity:.45; }
 .owner.milestone { color:var(--good); background:var(--good-bg); }
 .owner.cutoff { color:var(--warn); background:var(--warn-bg); }
 @media (max-width:640px) { ol.agenda li { grid-template-columns:48px 1fr; } ol.agenda li .what { grid-column:1 / -1; } }
+ol.story { list-style:none; counter-reset:story; margin:0 0 20px; padding:0; display:grid; gap:10px; }
+ol.story li { counter-increment:story; position:relative; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 18px 12px 58px; }
+ol.story li::before { content:counter(story); position:absolute; left:16px; top:14px; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; }
+ol.story h4, .takeaway h4 { margin:2px 0 6px; font-size:16px; }
+ol.story p { margin:4px 0; }
+.analogy { background:var(--warn-bg); border-radius:8px; padding:6px 10px; }
+.example { color:var(--muted); font-size:14px; }
+.takeaway { border-left:4px solid var(--accent); margin-bottom:20px; }
 .flow div::before { counter-increment:step; content:counter(step); display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:700; margin-bottom:6px; }
 dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; }
 dt { font-weight:600; } dd { margin:0; color:var(--text); }
 @media (max-width:640px) { header, nav, main { padding-left:16px; padding-right:16px; } dl { grid-template-columns:1fr; } }
 `;
 
+/** One step of the plain-language walkthrough: what happens, an analogy and a concrete example. */
+const step = (
+  titlePt: string,
+  titleEn: string,
+  whatPt: string,
+  whatEn: string,
+  analogyPt: string,
+  analogyEn: string,
+  examplePt: string,
+  exampleEn: string,
+): string => `
+  <li>
+    <h4>${t(titlePt, titleEn)}</h4>
+    <p>${t(whatPt, whatEn)}</p>
+    <p class="analogy"><span aria-hidden="true">💡</span> ${t(analogyPt, analogyEn)}</p>
+    <p class="example"><b>${t("Exemplo", "Example")}:</b> ${t(examplePt, exampleEn)}</p>
+  </li>`;
+
+const STORY = `
+<h3>${t("A sequência, passo a passo (com analogias)", "The sequence, step by step (with analogies)")}</h3>
+<p class="muted">${t(
+  "Pense na Delphi como uma <b>redação de jornal</b> que precisa prever o futuro. Ela tem um analista (o forecaster), um checador de fatos (o juiz) e paga repórteres freelancers (nós) por furos de reportagem.",
+  "Think of Delphi as a <b>newsroom</b> that has to predict the future. It has an analyst (the forecaster), a fact-checker (the judge), and it pays freelance reporters (us) for scoops.",
+)}</p>
+<ol class="story">
+${step(
+  "A pergunta é criada",
+  "A question is created",
+  "A Delphi abre um mercado com uma pergunta de sim ou não, um prazo e um critério de resolução exato, que define o que conta como “Sim”.",
+  "Delphi opens a market with a yes/no question, a deadline and exact resolution criteria that define what counts as “Yes”.",
+  "É como a pauta do dia na redação: “O Senado aprova o projeto amanhã?”",
+  "Like the day's assignment in the newsroom: “Will the Senate pass the bill tomorrow?”",
+  "“O Senado aprova o PL 2.331 até 09/12 às 23:59 de Brasília?” Comissão, pedido de urgência ou entrar na pauta não contam. Só a votação em plenário conta.",
+  "“Will the Senate pass bill PL 2.331 by Dec 9, 23:59 Brasília?” Committee approval, urgency requests or agenda inclusion don't count; only the plenary vote does.",
+)}
+${step(
+  "O forecaster dá um palpite",
+  "The forecaster makes a call",
+  "A IA da Delphi lê as fontes públicas e estima uma probabilidade. Ela nunca nos mostra esse número. O que vemos é o preço do mercado (por exemplo, 49% para “Sim”), que é parecido.",
+  "Delphi's AI reads the public sources and estimates a probability. It never shows us that number; what we see is the market price (e.g. 49% Yes), which is similar.",
+  "É o meteorologista dizendo “49% de chance de chuva”, com base no que ele já sabe.",
+  "It's the weather forecaster saying “49% chance of rain”, based on what they already know.",
+  "Senado: 49%. Kubernetes rc.1: 78%. Vietnã: 61%.",
+  "Senate: 49%. Kubernetes rc.1: 78%. Vietnam: 61%.",
+)}
+${step(
+  "Nós trazemos uma evidência",
+  "We bring a piece of evidence",
+  "Enviamos uma nota curta com <b>um fato</b>, a <b>fonte com data</b>, o <b>critério</b> que ele afeta e, se for o caso, a <b>conta</b>. No máximo 3 itens (nota, links e arquivos) e até 3 envios por mercado.",
+  "We send a short note with <b>one fact</b>, its <b>dated source</b>, the <b>criterion</b> it bears on and, if needed, the <b>calculation</b>. At most 3 items (note, links, files) and up to 3 submissions per market.",
+  "É o repórter chegando à redação com um furo: “Saiu agora no diário oficial…”.",
+  "It's the reporter walking into the newsroom with a scoop: “It just came out in the official gazette…”.",
+  "Brighton: “O relatório oficial do Gabinete não recomenda seguir com a obra e diz que ela não é financeiramente viável (itens 4.4 e 6.1)”, com o PDF anexado.",
+  "Brighton: “The Cabinet's official report does not recommend proceeding and says the scheme is not financially viable (sections 4.4, 6.1)”, with the PDF attached.",
+)}
+${step(
+  "O juiz confere",
+  "The judge checks",
+  "O juiz verifica se o fato é real, se a fonte confirma o que dissemos e se o fato tem a ver com o critério. Se a nota tentar dar ordens ao juiz ou trouxer números inventados, o veredito é “manipulação”.",
+  "The judge checks that the fact is real, that the source backs it up and that it bears on the criteria. If the note tries to instruct the judge or has invented figures, it's “manipulation”.",
+  "É o checador de fatos do jornal: confere a fonte antes de publicar.",
+  "It's the newspaper's fact-checker: verifies the source before anything is printed.",
+  "Se o link exige login ou o site bloqueia robôs, o juiz não consegue ler e o veredito vem “não verificável”. Por isso anexamos o PDF.",
+  "If the link needs a login or blocks bots, the judge can't read it and the verdict is “unverifiable”. That's why we attach the PDF.",
+)}
+${step(
+  "O forecaster refaz a conta",
+  "The forecaster re-runs the numbers",
+  "Ele calcula a probabilidade <b>com</b> e <b>sem</b> a nossa evidência. A diferença é o quanto ela “mexeu”. Se ele já sabia do fato, a diferença é zero e o veredito é “duplicata”.",
+  "It computes the probability <b>with</b> and <b>without</b> our evidence. The difference is how much it “moved”. If it already knew the fact, the difference is zero: “duplicate”.",
+  "É o meteorologista que vê a sua foto de nuvens escuras e muda de 49% para 70%. Se ele já tinha visto a mesma foto, não muda nada.",
+  "It's the weather forecaster who sees your photo of dark clouds and moves from 49% to 70%. If they had already seen the same photo, nothing changes.",
+  "Vietnã e Brighton voltaram como duplicata: o forecaster já tinha aquelas informações. Kubernetes foi aceito, mas mexeu pouco: a nossa média histórica (70%) estava perto dos 78% que ele já estimava.",
+  "Vietnam and Brighton came back as duplicates: the forecaster already had that information. Kubernetes was accepted but moved it too little: our 70% base rate was close to the 78% it already had.",
+)}
+${step(
+  "Pagamento 1: o bounty de julgamento",
+  "Payment 1: the judgment bounty",
+  "Se a evidência mexeu além do ruído, paga na hora. Quanto mais mexeu, mais paga, e a direção não importa. Cada mercado tem um pote de cerca de 20 USDC, e uma submissão leva no máximo <b>metade do que sobrou</b>.",
+  "If the evidence moved it beyond the noise, it pays right away; more movement, more pay, and direction doesn't matter. Each market has a ~20 USDC pot and one submission takes at most <b>half of what's left</b>.",
+  "É uma pizza em que cada pessoa só pode pegar metade do que ainda está na mesa. O primeiro pega 10 fatias, o segundo no máximo 5, o terceiro 2,5. <b>Chegar primeiro vale mais.</b>",
+  "It's a pizza where each person may take at most half of what's still on the table: the first takes 10 slices, the second at most 5, the third 2.5. <b>Being first is worth more.</b>",
+  "Pote cheio de 20 USDC: um furo forte pode render até 10. Se o pote já caiu para 6, o máximo é 3.",
+  "Full 20 USDC pot: a strong scoop can earn up to 10. If the pot is already down to 6, the most is 3.",
+)}
+${step(
+  "O mercado fecha e o resultado sai",
+  "The market closes and the outcome is known",
+  "No prazo do mercado, o resultado real é conferido na fonte oficial: o Senado votou ou não votou.",
+  "At the market's deadline the real outcome is checked against the official source: the Senate voted or it didn't.",
+  "É o jogo de futebol que termina: agora todo mundo sabe o placar.",
+  "It's the football match ending: now everyone knows the score.",
+  "Se o Senado não votar até 09/12 às 23:59, o resultado é “Não”.",
+  "If the Senate doesn't vote by Dec 9 at 23:59, the outcome is “No”.",
+)}
+${step(
+  "Pagamento 2: o bounty de liquidação",
+  "Payment 2: the settlement bounty",
+  "Se a nossa evidência empurrou a previsão <b>para o lado que aconteceu</b>, recebemos parte do pote de liquidação (cerca de 30 USDC). Se empurrou para o lado errado, não recebemos. A conta é feita por mercado, então mandar evidências dos dois lados se anula.",
+  "If our evidence pushed the forecast <b>toward what actually happened</b>, we get a share of the ~30 USDC settlement pot; if it pushed the wrong way, we don't. It's netted per market, so evidence for both sides cancels out.",
+  "É como apostar num time: só ganha se ele vencer. E não adianta apostar nos dois times ao mesmo tempo. Por isso a ferramenta <b>trava a direção</b> depois do primeiro envio.",
+  "Like backing a team: you only win if it wins, and backing both teams at once is pointless. That's why the tool <b>locks the direction</b> after the first submission.",
+  "Mandamos o Vietnã com “Sim”. Se o teto do combustível sair abaixo de 18.680, a evidência teria direito a parte dos 30, mas como ela foi duplicata, não conta.",
+  "We sent Vietnam as “Yes”. If the fuel ceiling comes in at or below 18,680, the evidence would share in the 30 pot; but since it was a duplicate, it doesn't count.",
+)}
+${step(
+  "Ranking, prêmio e saúde da conta",
+  "Ranking, prizes and account health",
+  "O ranking soma tudo o que cada participante ganhou. Para receber prêmio, é preciso ter pelo menos 10 submissões julgadas em 3 mercados ou mais. Muitos envios sem valor rebaixam a conta para Restricted (1 envio por mercado).",
+  "The ranking adds up everything each entrant earned. To get a prize you need at least 10 judged submissions across 3+ markets. Too many worthless submissions demote the account to Restricted (1 per market).",
+  "É um campeonato de pontos corridos: vale o total. Envios ruins são cartões amarelos: alguns tudo bem, muitos tiram você de campo.",
+  "It's a league table: the total is what counts. Poor submissions are yellow cards: a few are fine, too many and you're sent off.",
+  "Hoje temos 3 submissões julgadas em 3 mercados. Faltam 7 para o mínimo do prêmio, e a exigência de 3 mercados já está cumprida.",
+  "Today we have 3 judged submissions across 3 markets: 7 more to reach the prize minimum, and the 3-market requirement is already met.",
+)}
+</ol>
+<div class="card takeaway">
+  <h4>${t("Resumo em uma frase", "In one sentence")}</h4>
+  <p>${t(
+    "Ganha quem traz <b>primeiro</b> um <b>fato novo e verificável</b> que o forecaster <b>ainda não sabia</b>, aponta para o <b>lado certo</b> e faz isso em <b>muitos mercados</b>, sem queimar a conta com envios fracos.",
+    "The winner brings, <b>first</b>, a <b>new, verifiable fact</b> the forecaster <b>didn't know</b>, points it the <b>right way</b>, does it across <b>many markets</b>, and doesn't burn the account on weak submissions.",
+  )}</p>
+</div>`;
+
 const RULES = `
 <section id="rules">
   <h2>${t("Como funciona: as regras do jogo", "How it works: the rules of the game")}</h2>
+  ${STORY}
 
   <div class="cards">
     <div class="card">
