@@ -47,18 +47,20 @@ interface AgendaEntry {
 }
 
 export const COMPETITION_CLOSE = "2026-12-11T17:00:00.000Z";
-const BRASILIA = "America/Sao_Paulo";
+/** The user is in Campo Grande, MS (UTC-4, no daylight saving). */
+const TIME_ZONE = "America/Campo_Grande";
+const ZONE_LABEL = "Campo Grande (MS)";
 
-/** "09/12 qua 10:30" in Brasília time. */
-export function formatBrasilia(iso: string): string {
+/** "09/12 10:30" in the local time zone. */
+export function formatLocal(iso: string): string {
   const d = new Date(iso);
   const date = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
   }).format(d);
   const time = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -66,9 +68,9 @@ export function formatBrasilia(iso: string): string {
   return `${date} ${time}`;
 }
 
-const brasiliaDay = (iso: string): string =>
+const localDay = (iso: string): string =>
   new Intl.DateTimeFormat("en-CA", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -115,19 +117,19 @@ const OWNER: Record<AgendaEntry["kind"], { cls: string; pt: string; en: string }
 
 function renderAgenda(entries: AgendaEntry[], now: Date): string {
   const weekday = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     weekday: "long",
     day: "2-digit",
     month: "long",
   });
   const weekdayEn = new Intl.DateTimeFormat("en-GB", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     weekday: "long",
     day: "2-digit",
     month: "long",
   });
   const time = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA,
+    timeZone: TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -135,7 +137,7 @@ function renderAgenda(entries: AgendaEntry[], now: Date): string {
   let html = "";
   let day = "";
   for (const e of entries) {
-    const d = brasiliaDay(e.at);
+    const d = localDay(e.at);
     if (d !== day) {
       if (day) html += "</ol>";
       day = d;
@@ -148,7 +150,7 @@ function renderAgenda(entries: AgendaEntry[], now: Date): string {
   }
   if (day) html += "</ol>";
   return `<section id="agenda">
-  <h2>${t("Agenda: próximas atividades (horário de Brasília)", "Agenda: next activities (Brasília time)")}</h2>
+  <h2>${t(`Agenda: próximas atividades (horário de ${ZONE_LABEL})`, `Agenda: next activities (${ZONE_LABEL} time)`)}</h2>
   <p class="muted">${t(
     "<b>Você</b>: o que depende de você. <b>Claude</b>: o que eu faço. <b>Prazo</b>: último momento para enviar evidência a um mercado. Itens concluídos ou prazos já vencidos aparecem esmaecidos.",
     "<b>You</b>: what depends on you. <b>Claude</b>: what I do. <b>Cutoff</b>: last moment to send evidence to a market. Finished items and passed cutoffs are dimmed.",
@@ -354,7 +356,7 @@ export function renderDashboard(input: DashboardInput): string {
     })
     .join("");
 
-  const generated = `${formatBrasilia(input.generatedAt.toISOString())} (${t("Brasília", "Brasília")})`;
+  const generated = `${formatLocal(input.generatedAt.toISOString())} (${ZONE_LABEL})`;
   const agenda = renderAgenda(buildAgenda(input, submitted, draftByMarket), input.generatedAt);
 
   return `<!DOCTYPE html>
@@ -369,7 +371,7 @@ export function renderDashboard(input: DashboardInput): string {
 <header>
   <div>
     <h1>Delphi Evidence Miner</h1>
-    <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatBrasilia(COMPETITION_CLOSE)} (Brasília)</p>
+    <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatLocal(COMPETITION_CLOSE)} (${ZONE_LABEL})</p>
   </div>
   <div class="actions">
     <button type="button" id="lang" aria-label="Language">EN</button>

@@ -39,7 +39,7 @@ A human-in-the-loop AI agent that mines dated, primary-source evidence for Delph
 
 ## Links
 
-- **GitHub Repo:** `https://github.com/<your-user>/delphi-evidence-miner` (create the repository and push first)
+- **GitHub Repo:** `https://github.com/Cezar-Tosta/delphi-evidence-miner`
 - **Website / Video / X / LinkedIn:** optional; leave empty if you have none.
 
 ## Team Info / Contact Info
@@ -105,7 +105,7 @@ Running the agent live surfaced issues that were reported through the official f
 - The SDK's `EvidenceLimits` type omits `standing` and `duplicateRefundsLeft`, and the Restricted-tier rules behind `yield` and `reputation` are undocumented.
 - `duplicate` verdicts don't say whether the forecaster or another entrant already had the fact; `below_minimum` lines get a boilerplate reason.
 
-See [FINDINGS.md](https://github.com/<your-user>/delphi-evidence-miner/blob/main/FINDINGS.md) for details and strategy lessons.
+See [FINDINGS.md](https://github.com/Cezar-Tosta/delphi-evidence-miner/blob/main/FINDINGS.md) for details and strategy lessons.
 
 ## Hackathon requirements
 

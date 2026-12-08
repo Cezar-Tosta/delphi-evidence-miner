@@ -3,7 +3,7 @@ import type { CompetitionMarket } from "./competition.ts";
 import {
   buildAgenda,
   escapeHtml,
-  formatBrasilia,
+  formatLocal,
   renderDashboard,
   summarize,
   type DashboardInput,
@@ -116,8 +116,8 @@ describe("escapeHtml", () => {
 });
 
 describe("agenda", () => {
-  it("formats times in Brasília (UTC-3)", () => {
-    expect(formatBrasilia("2026-12-09T02:59:00.000Z")).toBe("08/12 23:59");
+  it("formats times in Campo Grande, MS (UTC-4)", () => {
+    expect(formatLocal("2026-12-09T02:59:00.000Z")).toBe("08/12 22:59");
   });
 
   it("merges planned tasks with market cutoffs in time order", () => {
