@@ -30,6 +30,13 @@ export interface DashboardInput {
   feedback?: FeedbackStatus[];
   /** Address prefixes of markets being researched, kept privately in data/watch.json. */
   watch?: string[];
+  /** "What we have learned so far" entries for How it works, kept privately in data/how-notes.json. */
+  lessons?: Bilingual[];
+}
+
+export interface Bilingual {
+  pt: string;
+  en: string;
 }
 
 export interface FeedbackStatus {
@@ -520,7 +527,7 @@ ${renderFeedback(input.feedback ?? [])}
   </table></div>
 </section>
 
-${RULES}
+${rulesSection(s, input.lessons ?? [])}
 </main>
 <button type="button" id="top-btn" aria-label="Top">↑</button>
 <script>
@@ -666,7 +673,35 @@ const step = (
     <p class="example"><b>${t("Exemplo", "Example")}:</b> ${t(examplePt, exampleEn)}</p>
   </li>`;
 
-const STORY = `
+/** Lessons from this run, updated as the competition goes on. Private data, rendered only locally. */
+const lessonsCard = (lessons: Bilingual[]): string =>
+  lessons.length === 0
+    ? ""
+    : `<div class="card takeaway">
+  <h4>${t("O que aprendemos até agora", "What we have learned so far")}</h4>
+  ${lessons.map((l) => t(paragraphs(l.pt), paragraphs(l.en))).join("\n  ")}
+</div>`;
+
+/** Where we stand against the prize minimum, from the live summary. */
+const progressPt = (s: Summary): string => {
+  const missing = Math.max(0, PRIZE_MIN_JUDGED - s.judged);
+  const marketsOk = s.judgedMarkets >= PRIZE_MIN_MARKETS;
+  return `Hoje temos ${s.judged} submissões julgadas em ${s.judgedMarkets} mercados. ${
+    missing > 0
+      ? `Faltam ${missing} para o mínimo do prêmio`
+      : "O mínimo de submissões do prêmio foi atingido"
+  }, e a exigência de 3 mercados ${marketsOk ? "já está cumprida" : "ainda não foi cumprida"}.`;
+};
+
+const progressEn = (s: Summary): string => {
+  const missing = Math.max(0, PRIZE_MIN_JUDGED - s.judged);
+  const marketsOk = s.judgedMarkets >= PRIZE_MIN_MARKETS;
+  return `Today we have ${s.judged} judged submissions across ${s.judgedMarkets} markets: ${
+    missing > 0 ? `${missing} more to reach the prize minimum` : "the prize minimum is reached"
+  }, and the 3-market requirement is ${marketsOk ? "already met" : "not met yet"}.`;
+};
+
+const story = (s: Summary): string => `
 <h3>${t("A sequência, passo a passo (com analogias)", "The sequence, step by step (with analogies)")}</h3>
 <p class="muted">${t(
   "Pense na Delphi como uma <b>redação de jornal</b> que precisa prever o futuro. Ela tem um analista (o forecaster), um checador de fatos (o juiz) e paga repórteres freelancers (nós) por furos de reportagem.",
@@ -730,8 +765,8 @@ ${step(
   "If the evidence moved it beyond the noise, it pays right away; more movement, more pay, and direction doesn't matter. Each market has a ~20 USDC pot and one submission takes at most <b>half of what's left</b>.",
   "É uma pizza em que cada pessoa só pode pegar metade do que ainda está na mesa. O primeiro pega 10 fatias, o segundo no máximo 5, o terceiro 2,5. <b>Chegar primeiro vale mais.</b>",
   "It's a pizza where each person may take at most half of what's still on the table: the first takes 10 slices, the second at most 5, the third 2.5. <b>Being first is worth more.</b>",
-  "Pote cheio de 20 USDC: um furo forte pode render até 10. Se o pote já caiu para 6, o máximo é 3.",
-  "Full 20 USDC pot: a strong scoop can earn up to 10. If the pot is already down to 6, the most is 3.",
+  "Pote cheio de 20 USDC: um furo forte pode render até 10. Se o pote já caiu para 6, o máximo é 3. O valor aparece primeiro como <b>retido</b> (<code>held</code>) e depois vira <b>pago</b> (<code>paid</code>) ou <b>anulado</b> (<code>voided</code>).",
+  "Full 20 USDC pot: a strong scoop can earn up to 10. If the pot is already down to 6, the most is 3. The amount first shows as <b>held</b>, then becomes <b>paid</b> or <b>voided</b>.",
 )}
 ${step(
   "O mercado fecha e o resultado sai",
@@ -760,8 +795,8 @@ ${step(
   "The ranking adds up everything each entrant earned. To get a prize you need at least 10 judged submissions across 3+ markets. Too many worthless submissions demote the account to Restricted (1 per market).",
   "É um campeonato de pontos corridos: vale o total. Envios ruins são cartões amarelos: alguns tudo bem, muitos tiram você de campo.",
   "It's a league table: the total is what counts. Poor submissions are yellow cards: a few are fine, too many and you're sent off.",
-  "Hoje temos 3 submissões julgadas em 3 mercados. Faltam 7 para o mínimo do prêmio, e a exigência de 3 mercados já está cumprida.",
-  "Today we have 3 judged submissions across 3 markets: 7 more to reach the prize minimum, and the 3-market requirement is already met.",
+  progressPt(s),
+  progressEn(s),
 )}
 </ol>
 <div class="card takeaway">
@@ -772,10 +807,11 @@ ${step(
   )}</p>
 </div>`;
 
-const RULES = `
+const rulesSection = (s: Summary, lessons: Bilingual[]): string => `
 <section id="rules">
   <h2>${t("Como funciona: as regras do jogo", "How it works: the rules of the game")}</h2>
-  ${STORY}
+  ${story(s)}
+  ${lessonsCard(lessons)}
 
   <div class="cards">
     <div class="card">
@@ -795,7 +831,7 @@ const RULES = `
         <li>${t("<b>Bounty de julgamento</b> (pote de ~20): pago na hora se a evidência <i>mexe</i> na estimativa do forecaster além do ruído. A direção não importa. Uma submissão leva no máximo <b>50% do que resta</b>, então quem chega primeiro ganha mais.", "<b>Judgment bounty</b> (~20 pot): paid at once if the evidence <i>moves</i> the forecaster beyond the noise floor. Direction doesn't matter. One submission takes at most <b>50% of what is left</b>, so being first pays most.")}</li>
         <li>${t("<b>Bounty de liquidação</b> (pote de ~30): pago quando o mercado fecha, se a evidência empurrou a estimativa <i>para o resultado certo</i>.", "<b>Settlement bounty</b> (~30 pot): paid when the market resolves, if the evidence pushed the estimate <i>toward the actual outcome</i>.")}</li>
       </ul>
-      <p class="muted">${t("Pagamentos em USDC.e na carteira Delphi, 24 h depois de fixados.", "Paid in USDC.e to the Delphi wallet, 24 h after being fixed.")}</p>
+      <p class="muted">${t("Pagamentos em USDC.e na carteira Delphi (o endereço do seu perfil), 24 h depois de fixados. Até lá, o bounty aparece como <b>retido</b>; o valor de liquidação (“até X”) é um teto, não um valor garantido.", "Paid in USDC.e to the Delphi wallet (the address on your profile), 24 h after being fixed. Until then the bounty shows as <b>held</b>; the settlement amount (“up to X”) is a ceiling, not an amount owed.")}</p>
     </div>
 
     <div class="card">
@@ -851,11 +887,26 @@ const RULES = `
 
   <h3>${t("Nosso fluxo de trabalho", "Our workflow")}</h3>
   <div class="flow">
-    <div><b>${t("Planejar", "Plan")}</b>${t("<code>pnpm cli markets</code> lista os mercados abertos por prazo, odds e pote restante.", "<code>pnpm cli markets</code> lists open markets by cutoff, odds and pot left.")}</div>
-    <div><b>${t("Pesquisar", "Research")}</b>${t("O Claude lê o critério de resolução e busca um fato novo e datado em fonte primária.", "Claude reads the resolution criteria and looks for a new, dated fact in a primary source.")}</div>
+    <div><b>${t("Agendar", "Schedule")}</b>${t("Checagens com hora marcada, 2 a 4 h antes de cada prazo. Ao fim de cada uma, a lista de mercados é revista e sempre ficam pelo menos 3 checagens futuras agendadas.", "Timed checks, 2 to 4 h before each cutoff. At the end of each one the market list is reviewed and at least 3 future checks always stay scheduled.")}</div>
+    <div><b>${t("Pesquisar", "Research")}</b>${t("O Claude lê o critério de resolução e busca um fato novo e datado em fonte primária. Sem fato fresco e decisivo, a recomendação é pular.", "Claude reads the resolution criteria and looks for a new, dated fact in a primary source. With no fresh, decisive fact, the advice is to skip.")}</div>
     <div><b>${t("Verificar", "Gate")}</b>${t("<code>pnpm cli check</code> bloqueia notas sem fato, fonte datada ou critério, e notas com linguagem arriscada.", "<code>pnpm cli check</code> blocks notes missing a fact, dated source or criterion, and notes with risky language.")}</div>
-    <div><b>${t("Aprovar", "Approve")}</b>${t("Você lê a nota e decide se envia. A ferramenta trava a direção do mercado.", "You read the note and decide whether to send it. The tool locks the market's direction.")}</div>
-    <div><b>${t("Enviar e aprender", "Submit and learn")}</b>${t("<code>pnpm cli submit</code> envia, espera o veredito e registra tudo. Este painel mostra o resultado.", "<code>pnpm cli submit</code> sends, waits for the verdict and logs everything. This dashboard shows the result.")}</div>
+    <div><b>${t("Avisar", "Alert")}</b>${t("Você recebe o e-mail “[Delphi] Aprovar: &lt;pasta&gt;” e uma mensagem no app do Claude, com o fato, o lado e o prazo. Cada e-mail lista as próximas checagens.", "You get the email “[Delphi] Aprovar: &lt;dir&gt;” and a message in the Claude app, with the fact, side and cutoff. Every email lists the next checks.")}</div>
+    <div><b>${t("Aprovar", "Approve")}</b>${t("Só a sua resposta exata “aprovo &lt;pasta&gt;” libera o envio. Sem resposta, nada é enviado. A ferramenta trava a direção do mercado.", "Only your exact reply “aprovo &lt;dir&gt;” releases the submission. No reply, nothing is sent. The tool locks the market's direction.")}</div>
+    <div><b>${t("Enviar e aprender", "Submit and learn")}</b>${t("<code>pnpm cli submit</code> envia, espera o veredito e registra tudo. O resultado chega no e-mail “[Delphi] Resultado” e aparece neste painel.", "<code>pnpm cli submit</code> sends, waits for the verdict and logs everything. The result arrives in a “[Delphi] Resultado” email and shows on this dashboard.")}</div>
+  </div>
+
+  <h3>${t("Feedback: relatos para a Delphi", "Feedback: reports to Delphi")}</h3>
+  <div class="card">
+    <p>${t("Além de minerar evidência, a competição paga <b>5 × US$ 250</b> pelos relatos de feedback mais úteis: problemas que atrapalham qualquer participante, como erros da API, vereditos sem explicação e lacunas na documentação. É um prêmio que não depende de acertar mercado nenhum.", "Besides mining evidence, the competition pays <b>5 × US$250</b> for the most useful feedback reports: problems that get in any entrant's way, such as API errors, unexplained verdicts and documentation gaps. This prize doesn't depend on getting any market right.")}</p>
+    <p class="analogy"><span aria-hidden="true">💡</span> ${t("É o cliente oculto de uma loja: usa o serviço de verdade e anota tudo o que emperrou, com detalhes suficientes para a loja corrigir.", "It's a mystery shopper: uses the service for real and writes down everything that got stuck, with enough detail for the shop to fix it.")}</p>
+    <ol>
+      <li>${t("<b>Anotar:</b> durante as checagens e envios, cada problema da plataforma vira um rascunho em <code>data/feedback/</code>, em inglês e sem revelar a estratégia.", "<b>Note:</b> during checks and submissions, each platform problem becomes a draft in <code>data/feedback/</code>, in English and without revealing strategy.")}</li>
+      <li>${t("<b>Escrever para reproduzir:</b> o que aconteceu (com dados), como repetir, o que se esperava e por que importa. Relato que a equipe consegue repetir é relato que ela corrige.", "<b>Write it to be reproducible:</b> what happened (with data), how to repeat it, what was expected and why it matters. A report the team can reproduce is a report it fixes.")}</li>
+      <li>${t("<b>Aprovar:</b> você recebe o e-mail “[Delphi] Aprovar feedback” e responde “aprovo feedback &lt;NN&gt;”. Nada sai sem isso.", "<b>Approve:</b> you get the “[Delphi] Aprovar feedback” email and reply “aprovo feedback &lt;NN&gt;”. Nothing goes out without it.")}</li>
+      <li>${t("<b>Enviar e registrar:</b> <code>pnpm cli feedback</code> envia e grava o recibo. A aba Feedback mostra o que foi enviado e o que ainda é rascunho, com uma explicação simples de cada um.", "<b>Send and log:</b> <code>pnpm cli feedback</code> sends and stores the receipt. The Feedback tab shows what was sent and what is still a draft, with a plain explanation of each.")}</li>
+      <li>${t("<b>Relatório final:</b> no último dia, antes do encerramento, um relato geral resume a experiência e a mudança que mais ajudaria os participantes.", "<b>Final report:</b> on the last day, before the close, an overall report sums up the experience and the one change that would help entrants most.")}</li>
+    </ol>
+    <p class="muted">${t("Feedback não é recurso de veredito: discordar com fatos é útil; pressionar por pagamento não é.", "Feedback is not a verdict appeal: disagreeing with facts is useful; pushing for payment is not.")}</p>
   </div>
 
   <h3>${t("Glossário rápido", "Quick glossary")}</h3>

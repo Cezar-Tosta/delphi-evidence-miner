@@ -297,3 +297,24 @@ describe("local times in tables", () => {
     expect(subs).toContain("08/12 16:00");
   });
 });
+
+describe("how it works", () => {
+  it("shows live progress, the approval flow, feedback and private lessons", () => {
+    const html = renderDashboard(
+      input({ lessons: [{ pt: "**Lição** <um>", en: "**Lesson** <one>" }] }),
+    );
+    const rules = html.slice(html.indexOf('id="rules"'));
+    const s = summarize(input());
+    expect(rules).toContain(
+      `Hoje temos ${s.judged} submissões julgadas em ${s.judgedMarkets} mercados`,
+    );
+    expect(rules).toContain("aprovo &lt;pasta&gt;");
+    expect(rules).toContain("Feedback: relatos para a Delphi");
+    expect(rules).toContain("O que aprendemos até agora");
+    expect(rules).toContain("<b>Lição</b> &lt;um&gt;");
+  });
+
+  it("leaves the lessons card out when there are none", () => {
+    expect(renderDashboard(input())).not.toContain("O que aprendemos até agora");
+  });
+});

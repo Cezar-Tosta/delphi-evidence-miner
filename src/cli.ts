@@ -28,7 +28,13 @@ import {
 } from "./competition.ts";
 import { EvidenceApiError } from "@gensyn-ai/gensyn-delphi-sdk";
 import { describeError, evidenceClient, formatUsdc } from "./delphi.ts";
-import { renderDashboard, type AgendaTask, type Draft, type FeedbackStatus } from "./dashboard.ts";
+import {
+  renderDashboard,
+  type AgendaTask,
+  type Bilingual,
+  type Draft,
+  type FeedbackStatus,
+} from "./dashboard.ts";
 import { listMyFeedback, sendFeedback, validateFeedback, type FeedbackEntry } from "./feedback.ts";
 import { checkSubmission, type GateResult } from "./gate.ts";
 import { Ledger } from "./ledger.ts";
@@ -376,6 +382,9 @@ async function dashboard(): Promise<void> {
     feedback: await feedbackStatuses(),
     watch: await readFile(join("data", "watch.json"), "utf8")
       .then((raw) => JSON.parse(raw) as string[])
+      .catch(() => []),
+    lessons: await readFile(join("data", "how-notes.json"), "utf8")
+      .then((raw) => JSON.parse(raw) as Bilingual[])
       .catch(() => []),
   });
   await mkdir("data", { recursive: true });
