@@ -482,6 +482,7 @@ export function renderDashboard(input: DashboardInput): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delphi Evidence Miner — Dashboard</title>
+<meta name="claude:search" content="A bilingual (Portuguese and English) dashboard for an evidence-mining agent in a prediction-market competition. It shows prize progress, an agenda of checks and cutoffs, submissions with verdicts, feedback reports and open markets, plus a plain-language guide to how the competition pays.">
 <style>${CSS}</style>
 </head>
 <body>
@@ -533,8 +534,9 @@ ${rulesSection(s, input.lessons ?? [])}
 <script>
 (() => {
   const root = document.documentElement, btn = document.getElementById("lang");
-  const set = (l) => { root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; localStorage.setItem("lang", l); };
-  set(localStorage.getItem("lang") || "pt");
+  const set = (l) => { root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; try { localStorage.setItem("lang", l); } catch {} };
+  let saved = null; try { saved = localStorage.getItem("lang"); } catch {}
+  set(saved || "pt");
   btn.addEventListener("click", () => set(root.dataset.lang === "pt" ? "en" : "pt"));
   const links = new Map([...document.querySelectorAll(".tabs a")].map((a) => [a.dataset.tab, a]));
   const activate = (id) => links.forEach((a, key) => { a.classList.toggle("active", key === id); if (key === id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
