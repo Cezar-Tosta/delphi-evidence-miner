@@ -10,6 +10,14 @@ describe("normalize", () => {
     expect(normalize(html, "html")).toBe("Agenda\nItem 4: PL 2331");
   });
 
+  it("drops the feed build time, which changes on every fetch", () => {
+    const rss = (t: string) =>
+      `<rss><channel><title>News</title><lastBuildDate>${t}</lastBuildDate><item><title>A</title></item></channel></rss>`;
+    expect(normalize(rss("Wed, 09 Dec 2026 20:50:00 GMT"), "html")).toBe(
+      normalize(rss("Wed, 09 Dec 2026 20:55:00 GMT"), "html"),
+    );
+  });
+
   it("keeps only tag, name and publish time from a GitHub releases list", () => {
     const json = JSON.stringify([
       {

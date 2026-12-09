@@ -62,6 +62,7 @@ export function normalize(body: string, kind: SourceKind): string {
       .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
       .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, " ")
       .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<lastBuildDate>[\s\S]*?<\/lastBuildDate>/gi, " ")
       .replace(/\s+/g, " ")
       .replace(
         /<(br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/td|\/th|\/title|\/item|\/entry|\/description)\b[^>]*>/gi,
