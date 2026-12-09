@@ -28,6 +28,8 @@ export interface DashboardInput {
   agenda?: AgendaTask[];
   /** Feedback drafts in data/feedback and whether each one was sent. */
   feedback?: FeedbackStatus[];
+  /** Address prefixes of markets being researched, kept privately in data/watch.json. */
+  watch?: string[];
 }
 
 export interface FeedbackStatus {
@@ -97,6 +99,7 @@ export function buildAgenda(
   drafts: Map<string, Draft>,
 ): AgendaEntry[] {
   const now = input.generatedAt.getTime();
+  const watch = (input.watch ?? []).map((prefix) => prefix.toLowerCase());
   const entries: AgendaEntry[] = (input.agenda ?? [])
     .filter((task) => Date.parse(task.at) >= now)
     .map((task) => ({
@@ -108,11 +111,13 @@ export function buildAgenda(
   for (const m of input.markets) {
     if (!m.evidenceOpen || m.status !== "open" || Date.parse(m.evidenceCutoffAt) <= now) continue;
     const key = m.address.toLowerCase();
-    const state = submitted.has(key)
-      ? ` <span class="badge neutral">${t("Enviado", "Submitted")}</span>`
-      : drafts.has(key)
-        ? ` <span class="badge warn">${t("Rascunho", "Draft")}</span>`
-        : "";
+    // Only markets with something to decide: a draft note or active research, not yet submitted.
+    if (submitted.has(key)) continue;
+    const watched = watch.some((prefix) => key.startsWith(prefix));
+    if (!drafts.has(key) && !watched) continue;
+    const state = drafts.has(key)
+      ? ` <span class="badge warn">${t("Rascunho", "Draft")}</span>`
+      : ` <span class="badge neutral">${t("Pesquisando", "Researching")}</span>`;
     entries.push({
       at: m.evidenceCutoffAt,
       kind: "cutoff",
@@ -171,7 +176,7 @@ function renderAgenda(entries: AgendaEntry[], now: Date): string {
   <ul class="legend">
     <li><span class="owner you">${t("Você", "You")}</span> ${t("uma ação sua: aprovar e enviar uma evidência, rodar um comando, preencher o BUIDL.", "an action for you: approve and submit evidence, run a command, fill in the BUIDL.")}</li>
     <li><span class="owner claude">Claude</span> ${t("o que eu faço sozinho: pesquisar, preparar e verificar notas, checar fatos agendados. Quando houver algo para enviar, eu peço a sua aprovação.", "what I do on my own: research, draft and gate notes, run scheduled checks. When there is something to submit, I ask for your approval.")}</li>
-    <li><span class="owner cutoff">${t("Prazo Delphi", "Delphi cutoff")}</span> ${t("o horário oficial em que o mercado <b>para de aceitar evidências</b>. Não é uma tarefa: é um limite. Na linha aparece também <b>decidir até</b>, 2 horas antes, que é o último horário seguro para você me pedir aquele mercado ou aprovar uma nota.", "the official time the market <b>stops accepting evidence</b>. It is not a task, it is a limit. Each row also shows <b>decide by</b>, 2 hours earlier: the last safe time to ask me for that market or approve a note.")}</li>
+    <li><span class="owner cutoff">${t("Prazo Delphi", "Delphi cutoff")}</span> ${t("o horário oficial em que o mercado <b>para de aceitar evidências</b>. Não é uma tarefa: é um limite. Só aparecem mercados com <b>Rascunho</b> (nota pronta, ainda não enviada) ou <b>Pesquisando</b> (estou procurando um fato novo); a lista completa fica em Mercados abertos. Na linha aparece também <b>decidir até</b>, 2 horas antes, que é o último horário seguro para você me pedir aquele mercado ou aprovar uma nota.", "the official time the market <b>stops accepting evidence</b>. It is not a task, it is a limit. Only markets with a <b>Draft</b> (note ready, not yet submitted) or under <b>Researching</b> (I am looking for a fresh fact) appear here; the full list is under Open markets. Each row also shows <b>decide by</b>, 2 hours earlier: the last safe time to ask me for that market or approve a note.")}</li>
   </ul>
   <p class="muted">${t(
     "Você não precisa pedir cada envio: eu pesquiso por conta própria, sigo a ordem dos prazos e chamo você quando uma nota estiver pronta. Se quiser um mercado específico, peça antes do “decidir até”. Itens com horário já passado saem da agenda; itens concluídos antes do horário aparecem esmaecidos.",

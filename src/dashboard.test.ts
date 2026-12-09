@@ -123,13 +123,27 @@ describe("agenda", () => {
   it("merges planned tasks with market cutoffs in time order", () => {
     const entries = buildAgenda(
       input({
+        watch: ["0xbbb"],
         agenda: [{ at: "2026-12-09T13:00:00.000Z", owner: "you", pt: "Tarefa", en: "Task" }],
       }),
-      new Set(["0xaaa"]),
+      new Set(),
       new Map(),
     );
-    expect(entries.map((e) => e.kind)).toEqual(["cutoff", "cutoff", "cutoff", "you"]);
-    expect(entries[0]?.html).toContain("Submitted");
+    expect(entries.map((e) => e.kind)).toEqual(["cutoff", "you"]);
+  });
+
+  it("lists only cutoffs of drafted or watched markets that are not yet submitted", () => {
+    const draft = { dir: "d", market: "0xccc", direction: "no" as const };
+    const entries = buildAgenda(
+      input({ watch: ["0xaaa", "0xbbb"] }),
+      new Set(["0xaaa"]),
+      new Map([["0xccc", draft]]),
+    );
+    const html = entries.map((e) => e.html).join("\n");
+    expect(entries).toHaveLength(2);
+    expect(html).not.toContain("0xaaa");
+    expect(html).toMatch(/0xbbb[\s\S]*?Researching/);
+    expect(html).toMatch(/0xccc[\s\S]*?Draft/);
   });
 
   it("escapes task text", () => {
@@ -185,7 +199,7 @@ describe("agenda", () => {
 
 describe("decision time and feedback", () => {
   it("shows a decide-by time two hours before each cutoff", () => {
-    const entries = buildAgenda(input(), new Set(), new Map());
+    const entries = buildAgenda(input({ watch: ["0xaaa"] }), new Set(), new Map());
     // cutoff 2026-12-09T12:00Z is 08:00 in Campo Grande, so decide by 06:00
     expect(entries[0]?.html).toContain("06:00");
   });

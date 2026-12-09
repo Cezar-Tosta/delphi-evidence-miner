@@ -374,6 +374,9 @@ async function dashboard(): Promise<void> {
       .then((raw) => JSON.parse(raw) as AgendaTask[])
       .catch(() => []),
     feedback: await feedbackStatuses(),
+    watch: await readFile(join("data", "watch.json"), "utf8")
+      .then((raw) => JSON.parse(raw) as string[])
+      .catch(() => []),
   });
   await mkdir("data", { recursive: true });
   const out = resolve("data", "dashboard.html");
