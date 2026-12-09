@@ -51,7 +51,33 @@ export function parseCompetitionHtml(html: string): CompetitionMarket[] {
     throw new Error("competition page: market list not found (page layout may have changed)");
   const json = sliceBalancedObject(flight, start);
   const payload = JSON.parse(json) as { markets: CompetitionMarket[] };
+  const rows = textRows(flight);
+  for (const market of payload.markets) {
+    const ref = /^\$([0-9a-f]+)$/.exec(market.resolutionCriteria)?.[1];
+    const text = ref === undefined ? undefined : rows.get(ref);
+    if (text !== undefined) market.resolutionCriteria = text;
+  }
   return payload.markets;
+}
+
+/**
+ * Long strings are streamed as text rows ("1d:T<hex byte length>,<text>"), referenced
+ * elsewhere as "$1d". A row ends after its byte length, often with the next row right after
+ * and no newline, so rows are read one after another rather than matched by pattern alone.
+ */
+function textRows(flight: string): Map<string, string> {
+  const rows = new Map<string, string>();
+  const header = /([0-9a-f]+):T([0-9a-f]+),/g;
+  for (let match = header.exec(flight); match !== null; match = header.exec(flight)) {
+    const [, id, hexLength] = match;
+    if (id === undefined || hexLength === undefined) continue;
+    const from = match.index + match[0].length;
+    const bytes = new TextEncoder().encode(flight.slice(from, from + Number.parseInt(hexLength, 16)));
+    const text = new TextDecoder().decode(bytes.slice(0, Number.parseInt(hexLength, 16)));
+    rows.set(id, text);
+    header.lastIndex = from + text.length;
+  }
+  return rows;
 }
 
 /** Returns the JSON object that starts at `start`, honouring strings and escapes. */

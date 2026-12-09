@@ -36,6 +36,20 @@ const page = (payload: unknown): string => {
 };
 
 describe("parseCompetitionHtml", () => {
+  it("resolves criteria the page streams as a separate text row", () => {
+    const text = "Resolution criteria: \"Sí\" wins — ünïcode";
+    const bytes = new TextEncoder().encode(text).length.toString(16);
+    const second = "Second market's criteria";
+    const markets = [market({ resolutionCriteria: "$1d" }), market({ resolutionCriteria: "$1e" })];
+    // Rows follow each other with no newline between them.
+    const flight = `1:${JSON.stringify({ markets })}\n1d:T${bytes},${text}1e:T${second.length.toString(16)},${second}2:null\n`;
+    const html = `<script>self.__next_f.push([1,${JSON.stringify(flight)}])</script>`;
+    const parsed = parseCompetitionHtml(html);
+    expect(parsed[0]?.resolutionCriteria).toBe(text);
+    expect(parsed[1]?.resolutionCriteria).toBe(second);
+  });
+
+
   it("extracts markets split across several flight chunks", () => {
     const a = market();
     const b = market({
