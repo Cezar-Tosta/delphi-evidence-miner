@@ -10,6 +10,7 @@
  *   pnpm cli status [submission-id]   recent results, or one result
  *   pnpm cli dashboard                write data/dashboard.html (progress + rules)
  *   pnpm cli feedback <file.json>     send one feedback entry to Delphi (needs DELPHI_WALLET)
+ *   pnpm cli sources [--every <sec>]  watch data/sources.json; print one line per change
  *
  * A research dir holds `submission.json`:
  *   { "market": "0x…", "direction": "yes" | "no", "note": "note.md",
@@ -37,6 +38,7 @@ import {
 } from "./dashboard.ts";
 import { listMyFeedback, sendFeedback, validateFeedback, type FeedbackEntry } from "./feedback.ts";
 import { checkSubmission, type GateResult } from "./gate.ts";
+import { checkSources, type Source, type SourceState } from "./sources.ts";
 import { Ledger } from "./ledger.ts";
 
 const ledger = new Ledger(resolve("data"));
@@ -82,6 +84,8 @@ async function main(argv: string[]): Promise<void> {
       return dashboard();
     case "feedback":
       return feedback(required(rest[0], "feedback JSON file"), rest.includes("--yes"));
+    case "sources":
+      return sources(Number(rest[rest.indexOf("--every") + 1] ?? 0) || 0);
     default:
       console.log(
         await readFile(new URL(import.meta.url), "utf8").then(
@@ -449,4 +453,36 @@ async function feedbackStatuses(): Promise<FeedbackStatus[]> {
     out.push({ file, area: entry.area, title, sent: match, ...(explain ? { explain } : {}) });
   }
   return out;
+}
+
+/**
+ * Polls the primary sources in data/sources.json and prints one line per change
+ * (or failure), so a monitor can wake the agent. With --every it loops forever.
+ */
+async function sources(everySeconds: number): Promise<void> {
+  const list = JSON.parse(await readFile(join("data", "sources.json"), "utf8")) as Source[];
+  const statePath = join("data", "source-state.json");
+  const state = (await readFile(statePath, "utf8")
+    .then((t) => JSON.parse(t) as SourceState)
+    .catch(() => ({}))) as SourceState;
+  for (;;) {
+    const fresh = JSON.parse(await readFile(join("data", "sources.json"), "utf8")) as Source[];
+    const result = await checkSources(fresh.length > 0 ? fresh : list, state);
+    await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");
+    const stamp = new Date().toISOString().slice(11, 16);
+    if (result.baselined.length > 0)
+      console.log(`${stamp} BASELINE ${result.baselined.join(", ")}`);
+    for (const c of result.changes) {
+      const sample = c.added
+        .slice(0, 6)
+        .map((l) => l.slice(0, 200))
+        .join(" || ");
+      console.log(
+        `${stamp} CHANGE ${c.source.id} market=${c.source.market} ${c.source.url} :: ${sample}`,
+      );
+    }
+    for (const e of result.errors) console.log(`${stamp} ERROR ${e.id}: ${e.message}`);
+    if (everySeconds <= 0) return;
+    await new Promise((r) => setTimeout(r, everySeconds * 1000));
+  }
 }

@@ -304,6 +304,18 @@ const paragraphs = (text: string): string =>
     .map((p) => `<p>${escapeHtml(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</p>`)
     .join("");
 
+/**
+ * Filter chips for the table that follows. Each chip shows rows whose data-f
+ * contains its key; "Todos" shows every row. Counts are filled in by the page script.
+ */
+function filterBar(chips: [key: string, pt: string, en: string][]): string {
+  const button = (key: string, label: string): string =>
+    `<button type="button" class="chip${key === "" ? " on" : ""}" data-key="${key}" aria-pressed="${key === "" ? "true" : "false"}">${label} <span class="count"></span></button>`;
+  return `<div class="filters" role="group" aria-label="Filtros">${button("", t("Todos", "All"))}${chips
+    .map(([key, pt, en]) => button(key, t(pt, en)))
+    .join("")}</div>`;
+}
+
 /** "09-odds-stale.json" -> "09". */
 const feedbackNumber = (file: string): string => /(\d+)-[^/\\]*$/.exec(file)?.[1] ?? file;
 
@@ -317,13 +329,13 @@ function renderFeedback(items: FeedbackStatus[]): string {
   const sent = items.filter((f) => f.sent !== null).length;
   const rows = items
     .map(
-      (f) => `<tr>
+      (f) => `<tr data-f="${f.sent ? "sent" : "pending"}">
       <td>${escapeHtml(f.title)}${
         f.explain
           ? `<details class="explain"><summary>${t("Explicação simples", "Plain explanation")}</summary>${t(paragraphs(f.explain.pt), paragraphs(f.explain.en))}</details>`
           : ""
       }</td>
-      <td><code>${escapeHtml(f.area)}</code></td>
+      <td class="nowrap"><code>${escapeHtml(f.area)}</code></td>
       <td>${
         f.sent
           ? `<span class="badge good"><span aria-hidden="true">✓</span> ${t("Enviado", "Sent")}</span> <span class="muted">${formatLocal(f.sent.createdAt)}</span>`
@@ -345,6 +357,10 @@ function renderFeedback(items: FeedbackStatus[]): string {
     "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To approve a pending one, tap the button: it copies the line “aprovo feedback &lt;NN&gt;”; paste it in the Claude app and send. The button only copies text: nothing goes out without your message.",
   )}</p>
   ${all}
+  ${filterBar([
+    ["sent", "Enviados", "Sent"],
+    ["pending", "Pendentes", "Pending"],
+  ])}
   <div class="table-wrap"><table>
     <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Aprovar / ID", "Approve / ID")}</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="4" class="muted">${t("Nenhum relato preparado.", "No reports drafted.")}</td></tr>`}</tbody>
@@ -447,7 +463,15 @@ export function renderDashboard(input: DashboardInput): string {
     .flatMap((sub) =>
       sub.markets.map((line) => {
         const verdict = line.verdict ?? sub.status;
-        return `<tr>
+        const kind =
+          usdc(line.bounty?.amount) > 0
+            ? "paid"
+            : verdict === "accepted"
+              ? "zero"
+              : verdict === "duplicate"
+                ? "duplicate"
+                : "other";
+        return `<tr data-f="${kind}">
           <td class="num nowrap">${formatLocal(sub.createdAt)}</td>
           <td>${question(line.marketAddress)}</td>
           <td>${dirLabel(input.directions[line.marketAddress.toLowerCase()])}</td>
@@ -475,7 +499,14 @@ export function renderDashboard(input: DashboardInput): string {
           : "";
       const left = usdc(m.potsRemaining.judgement);
       const total = usdc(m.pots.judgement) || 1;
-      return `<tr>
+      const tags = [
+        submitted.has(key) ? "mine" : draftByMarket.has(key) ? "draft" : "free",
+        hoursToCutoff <= 24 ? "soon" : "",
+        m.odds.yes >= 0.3 && m.odds.yes <= 0.7 ? "split" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<tr data-f="${tags}">
         <td class="num nowrap">${formatLocal(m.evidenceCutoffAt)}<br><small class="muted">${t("em", "in")} ${hoursToCutoff.toFixed(1)} h</small></td>
         <td><a href="${escapeHtml(m.delphiUrl)}" target="_blank" rel="noopener">${escapeHtml(m.question)}</a></td>
         <td class="num">${(m.odds.yes * 100).toFixed(0)}%</td>
@@ -516,6 +547,12 @@ ${agenda}
 
 <section id="submissions">
   <h2>${t("Submissões", "Submissions")}</h2>
+  ${filterBar([
+    ["paid", "Pagos", "Paid"],
+    ["zero", "Aceitos sem bounty", "Accepted, no bounty"],
+    ["duplicate", "Duplicatas", "Duplicates"],
+    ["other", "Outros", "Other"],
+  ])}
   <div class="table-wrap"><table>
     <thead><tr>
       <th>${t("Quando", "When")} (${ZONE_LABEL})</th><th>${t("Mercado", "Market")}</th><th>${t("Lado", "Side")}</th>
@@ -534,6 +571,12 @@ ${renderFeedback(input.feedback ?? [])}
     "Ordenados pelo prazo de evidência. <b>Pote restante</b>: quanto do pote de julgamento (20 USDC) ainda não foi pago; um pote cheio indica que ninguém ganhou ali ainda. <b>Score</b>: valor esperado aproximado de uma primeira submissão forte.",
     "Sorted by evidence cutoff. <b>Pot left</b>: how much of the 20 USDC judgment pot is still unpaid; a full pot means nobody has earned there yet. <b>Score</b>: rough expected value of a strong first submission.",
   )}</p>
+  ${filterBar([
+    ["free", "Sem envio nosso", "Not sent by us"],
+    ["mine", "Já enviados", "Already sent"],
+    ["soon", "Prazo em até 24 h", "Cutoff within 24 h"],
+    ["split", "Divididos (30–70%)", "Split (30–70%)"],
+  ])}
   <div class="table-wrap"><table>
     <thead><tr>
       <th>${t("Prazo", "Cutoff")} (${ZONE_LABEL})</th><th>${t("Pergunta", "Question")}</th><th class="num">${t("Sim", "Yes")}</th>
@@ -588,6 +631,32 @@ ${rulesSection(s, input.lessons ?? [])}
     b.textContent = ok ? (root.dataset.lang === "en" ? "Copied ✓" : "Copiado ✓") : (root.dataset.lang === "en" ? "Copy the text beside" : "Copie o texto ao lado");
     setTimeout(() => { b.textContent = label; }, 2500);
   }));
+  // Tables with more than 10 visible rows scroll inside a fixed height, header pinned.
+  const fit = (wrap) => {
+    const shown = [...wrap.querySelectorAll("tbody tr")].filter((tr) => !tr.hidden).length;
+    wrap.classList.toggle("scroll", shown > 10);
+  };
+  document.querySelectorAll(".table-wrap").forEach(fit);
+  // Filter chips: each one shows the rows whose data-f holds its key.
+  document.querySelectorAll(".filters").forEach((bar) => {
+    let wrap = bar.nextElementSibling;
+    while (wrap && !wrap.classList.contains("table-wrap")) wrap = wrap.nextElementSibling;
+    if (!wrap) return;
+    const rows = [...wrap.querySelectorAll("tbody tr[data-f]")];
+    const has = (tr, key) => key === "" || tr.dataset.f.split(" ").includes(key);
+    const chips = [...bar.querySelectorAll(".chip")];
+    chips.forEach((c) => {
+      const n = rows.filter((tr) => has(tr, c.dataset.key)).length;
+      c.querySelector(".count").textContent = n;
+      if (n === 0 && c.dataset.key !== "") c.disabled = true;
+      c.addEventListener("click", () => {
+        chips.forEach((o) => { o.classList.toggle("on", o === c); o.setAttribute("aria-pressed", o === c ? "true" : "false"); });
+        rows.forEach((tr) => { tr.hidden = !has(tr, c.dataset.key); });
+        wrap.scrollTop = 0;
+        fit(wrap);
+      });
+    });
+  });
 })();
 </script>
 </body>
@@ -633,6 +702,15 @@ section { scroll-margin-top:72px; }
 #top-btn { position:fixed; right:20px; bottom:20px; width:40px; height:40px; border-radius:50%; padding:0; box-shadow:0 2px 10px rgba(0,0,0,.12); opacity:0; pointer-events:none; transition:opacity .2s; }
 #top-btn.show { opacity:1; pointer-events:auto; }
 .copy-btn { min-height:36px; font-weight:600; }
+.filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+.chip { min-height:36px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--text); font-size:13px; cursor:pointer; }
+.chip .count { color:var(--muted); font-variant-numeric:tabular-nums; margin-left:2px; }
+.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.chip.on .count { color:inherit; opacity:.85; }
+.chip:disabled { opacity:.45; cursor:default; }
+.table-wrap.scroll { max-height:min(560px, 70vh); overflow:auto; overscroll-behavior:contain; }
+.table-wrap.scroll thead th { position:sticky; top:0; z-index:1; background:var(--surface); box-shadow:inset 0 -1px 0 var(--line); }
+tr[hidden] { display:none !important; }
 .copy-line { display:inline-block; margin-top:4px; user-select:all; }
 @media (max-width:900px) { .next-action { display:none; } }
 main { max-width:1200px; margin:0 auto; padding:8px 32px 64px; }

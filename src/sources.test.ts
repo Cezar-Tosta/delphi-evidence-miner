@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { checkSources, newLines, normalize, type Source, type SourceState } from "./sources.ts";
+
+const page = (body: string): Response => new Response(body, { status: 200 });
+
+describe("normalize", () => {
+  it("drops scripts, styles and tags, and splits text into trimmed lines", () => {
+    const html =
+      "<html><head><style>p{}</style><script>var x=1</script></head><body><h1>Agenda</h1><p>Item  4:\n PL 2331</p></body></html>";
+    expect(normalize(html, "html")).toBe("Agenda\nItem 4: PL 2331");
+  });
+
+  it("keeps only tag, name and publish time from a GitHub releases list", () => {
+    const json = JSON.stringify([
+      {
+        tag_name: "v1.4.6",
+        name: "Bun v1.4.6",
+        published_at: "2026-12-10T01:00:00Z",
+        body: "long notes",
+      },
+    ]);
+    expect(normalize(json, "github-releases")).toBe("v1.4.6 | Bun v1.4.6 | 2026-12-10T01:00:00Z");
+  });
+});
+
+describe("newLines", () => {
+  it("returns lines present now but not before", () => {
+    expect(newLines("a\nb", "a\nb\nc\nd")).toEqual(["c", "d"]);
+    expect(newLines("a", "a")).toEqual([]);
+  });
+});
+
+describe("checkSources", () => {
+  const source: Source = {
+    id: "bun",
+    market: "0x921e39",
+    url: "https://example.org/r",
+    kind: "html",
+  };
+
+  it("records a baseline on first sight without reporting a change", async () => {
+    const state: SourceState = {};
+    const result = await checkSources([source], state, async () => page("<p>one</p>"));
+    expect(result.changes).toEqual([]);
+    expect(result.baselined).toEqual(["bun"]);
+    expect(state["bun"]?.text).toBe("one");
+  });
+
+  it("reports what changed since the last check", async () => {
+    const state: SourceState = { bun: { text: "one", checkedAt: "2026-12-09T00:00:00Z" } };
+    const result = await checkSources([source], state, async () => page("<p>one</p><p>two</p>"));
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0]?.added).toEqual(["two"]);
+    expect(state["bun"]?.text).toBe("one\ntwo");
+  });
+
+  it("ignores new lines that do not match the source's filter", async () => {
+    const feed: Source = { ...source, id: "feed", match: "impeach" };
+    const state: SourceState = { feed: { text: "old", checkedAt: "2026-12-09T00:00:00Z" } };
+    const quiet = await checkSources([feed], state, async () => page("<p>old</p><p>weather</p>"));
+    expect(quiet.changes).toEqual([]);
+    const hit = await checkSources([feed], state, async () =>
+      page("<p>old</p><p>weather</p><p>Assembly passes Impeachment motion</p>"),
+    );
+    expect(hit.changes[0]?.added).toEqual(["Assembly passes Impeachment motion"]);
+  });
+
+  it("reports a fetch failure once and keeps the old text", async () => {
+    const state: SourceState = { bun: { text: "one", checkedAt: "2026-12-09T00:00:00Z" } };
+    const fail = async (): Promise<Response> => new Response("down", { status: 503 });
+    const first = await checkSources([source], state, fail);
+    const second = await checkSources([source], state, fail);
+    expect(first.errors).toEqual([{ id: "bun", message: "HTTP 503" }]);
+    expect(second.errors).toEqual([]);
+    expect(state["bun"]?.text).toBe("one");
+  });
+});
