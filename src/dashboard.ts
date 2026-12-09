@@ -327,8 +327,8 @@ function renderFeedback(items: FeedbackStatus[]): string {
   return `<section id="feedback">
   <h2>${t("Relatos de feedback para a Delphi", "Feedback reports to Delphi")} <small class="muted">${sent} / ${items.length} ${t("enviados", "sent")}</small></h2>
   <p class="muted">${t(
-    "Vão pela API oficial de feedback direto para a equipe da Delphi/Gensyn, privados e ligados à sua carteira. Os 5 relatos mais úteis da competição ganham US$ 250 cada. Para enviar um pendente, rode o comando da última coluna (ele pede que você digite <code>send</code>).",
-    "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To send a pending one, run the command in the last column (it asks you to type <code>send</code>).",
+    "Vão pela API oficial de feedback direto para a equipe da Delphi/Gensyn, privados e ligados à sua carteira. Os 5 relatos mais úteis da competição ganham US$ 250 cada. Para enviar um pendente, responda “aprovo feedback &lt;NN&gt;” no app do Claude, ou rode o comando da última coluna no computador (ele pede que você digite <code>send</code>).",
+    "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To send a pending one, reply “aprovo feedback &lt;NN&gt;” in the Claude app, or run the command in the last column on the computer (it asks you to type <code>send</code>).",
   )}</p>
   <div class="table-wrap"><table>
     <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Comando / ID", "Command / ID")}</th></tr></thead>
@@ -534,7 +534,19 @@ ${rulesSection(s, input.lessons ?? [])}
 <script>
 (() => {
   const root = document.documentElement, btn = document.getElementById("lang");
-  const set = (l) => { root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; try { localStorage.setItem("lang", l); } catch {} };
+  // On phones each table row becomes a card; every cell gets its column name, in the current language.
+  const label = (l) => document.querySelectorAll(".table-wrap table").forEach((tb) => {
+    const heads = [...tb.querySelectorAll("thead th")].map((th) => {
+      const c = th.cloneNode(true);
+      c.querySelectorAll(l === "pt" ? ".l-en" : ".l-pt").forEach((x) => x.remove());
+      return c.textContent.trim();
+    });
+    tb.querySelectorAll("tbody tr").forEach((tr) => {
+      let i = 0;
+      for (const td of tr.children) { td.dataset.l = td.colSpan > 1 ? "" : heads[i] || ""; i += td.colSpan || 1; }
+    });
+  });
+  const set = (l) => { label(l); root.dataset.lang = l; root.lang = l === "pt" ? "pt-BR" : "en"; btn.textContent = l === "pt" ? "EN" : "PT"; try { localStorage.setItem("lang", l); } catch {} };
   let saved = null; try { saved = localStorage.getItem("lang"); } catch {}
   set(saved || "pt");
   btn.addEventListener("click", () => set(root.dataset.lang === "pt" ? "en" : "pt"));
@@ -559,8 +571,13 @@ const CSS = `
   --good:#1e7a46; --good-bg:#e5f4ea; --warn:#8a5a00; --warn-bg:#fdf1d8; --bad:#b42318; --bad-bg:#fde7e4; --neutral:#4b5563; --neutral-bg:#eef0f3; }
 @media (prefers-color-scheme: dark) { :root { --bg:#111214; --surface:#1a1b1e; --text:#ececee; --muted:#9a9aa2; --line:#2c2d31; --accent:#7aa7ff;
   --good:#5fd08f; --good-bg:#16301f; --warn:#f0b54a; --warn-bg:#33270f; --bad:#ff8a7a; --bad-bg:#3a1915; --neutral:#c3c7cf; --neutral-bg:#26282d; } }
+/* The Claude viewer may force a theme with data-theme on the root. */
+:root[data-theme="light"] { color-scheme:light; --bg:#f7f7f5; --surface:#fff; --text:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#2f6fde;
+  --good:#1e7a46; --good-bg:#e5f4ea; --warn:#8a5a00; --warn-bg:#fdf1d8; --bad:#b42318; --bad-bg:#fde7e4; --neutral:#4b5563; --neutral-bg:#eef0f3; }
+:root[data-theme="dark"] { color-scheme:dark; --bg:#111214; --surface:#1a1b1e; --text:#ececee; --muted:#9a9aa2; --line:#2c2d31; --accent:#7aa7ff;
+  --good:#5fd08f; --good-bg:#16301f; --warn:#f0b54a; --warn-bg:#33270f; --bad:#ff8a7a; --bad-bg:#3a1915; --neutral:#c3c7cf; --neutral-bg:#26282d; }
 * { box-sizing:border-box; }
-body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+body { margin:0; overflow-x:clip; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
 html[data-lang="pt"] .l-en, html[data-lang="en"] .l-pt { display:none; }
 header { padding:28px 32px 12px; max-width:1200px; margin:0 auto; }
 header p { margin:6px 0 0; }
@@ -592,7 +609,7 @@ main { max-width:1200px; margin:0 auto; padding:8px 32px 64px; }
 section { margin-top:32px; }
 .muted { color:var(--muted); }
 button { font:inherit; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 14px; cursor:pointer; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:12px; }
 .tile { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; }
 .tile-label { color:var(--muted); font-size:13px; }
 .tile-value { font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; margin:4px 0; }
@@ -611,12 +628,12 @@ td a { color:var(--text); text-decoration:none; } td a:hover { color:var(--accen
 .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
 .badge.good { color:var(--good); background:var(--good-bg); } .badge.warn { color:var(--warn); background:var(--warn-bg); }
 .badge.bad { color:var(--bad); background:var(--bad-bg); } .badge.neutral { color:var(--neutral); background:var(--neutral-bg); }
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:12px; }
 .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
 .card h3 { margin-top:0; }
 .card p, .card li { color:var(--text); }
 .card ul, .card ol { padding-left:20px; margin:6px 0; }
-.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; counter-reset:step; }
+.flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:10px; counter-reset:step; }
 .flow div { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; }
 .flow b { display:block; margin-bottom:4px; }
 ol.agenda { list-style:none; margin:0 0 8px; padding:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -655,6 +672,27 @@ ol.story p { margin:4px 0; }
 dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; }
 dt { font-weight:600; } dd { margin:0; color:var(--text); }
 @media (max-width:640px) { header, .navbar nav, main { padding-left:16px; padding-right:16px; } dl { grid-template-columns:1fr; } }
+code, td a, .next-text { overflow-wrap:anywhere; }
+@media (max-width:640px) {
+  body { font-size:16px; }
+  h1 { font-size:22px; }
+  .navbar nav { gap:8px; }
+  .nav-right { flex:none; }
+  .tabs a { min-height:44px; padding:8px 10px; }
+  button { min-height:44px; }
+  .tile-value { font-size:24px; }
+  .card { padding:14px 16px; }
+  ol.story li { padding:12px 14px 12px 50px; }
+  ol.story li::before { left:12px; }
+  .table-wrap { overflow:visible; background:none; border:0; border-radius:0; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display:block; width:100%; }
+  .table-wrap thead { display:none; }
+  .table-wrap tr { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:10px; }
+  .table-wrap td { display:flow-root; border:0; padding:3px 0 3px 120px; text-align:left; white-space:normal; font-size:14px; }
+  .table-wrap td::before { content:attr(data-l); float:left; width:110px; margin-left:-120px; color:var(--muted); font-size:12px; font-weight:600; line-height:1.4; }
+  .table-wrap td[data-l=""] { padding-left:0; }
+  .table-wrap td:empty { display:none; }
+}
 `;
 
 /** One step of the plain-language walkthrough: what happens, an analogy and a concrete example. */
