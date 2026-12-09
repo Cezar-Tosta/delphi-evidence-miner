@@ -304,6 +304,15 @@ const paragraphs = (text: string): string =>
     .map((p) => `<p>${escapeHtml(p.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</p>`)
     .join("");
 
+/** "09-odds-stale.json" -> "09". */
+const feedbackNumber = (file: string): string => /(\d+)-[^/\\]*$/.exec(file)?.[1] ?? file;
+
+/** A button that copies an approval line; the user still has to paste and send it. */
+function approveButton(line: string, label?: string): string {
+  const text = escapeHtml(line);
+  return `<button type="button" class="copy-btn" data-copy="${text}">${label ?? t("Copiar aprovação", "Copy approval")}</button> <code class="copy-line">${text}</code>`;
+}
+
 function renderFeedback(items: FeedbackStatus[]): string {
   const sent = items.filter((f) => f.sent !== null).length;
   const rows = items
@@ -320,18 +329,24 @@ function renderFeedback(items: FeedbackStatus[]): string {
           ? `<span class="badge good"><span aria-hidden="true">✓</span> ${t("Enviado", "Sent")}</span> <span class="muted">${formatLocal(f.sent.createdAt)}</span>`
           : `<span class="badge warn"><span aria-hidden="true">…</span> ${t("Pendente", "Pending")}</span>`
       }</td>
-      <td>${f.sent ? `<code class="muted">${escapeHtml(f.sent.id)}</code>` : `<code>! pnpm cli feedback ${escapeHtml(f.file)}</code>`}</td>
+      <td>${f.sent ? `<code class="muted">${escapeHtml(f.sent.id)}</code>` : approveButton(`aprovo feedback ${feedbackNumber(f.file)}`)}</td>
     </tr>`,
     )
     .join("");
+  const pending = items.filter((f) => f.sent === null).map((f) => feedbackNumber(f.file));
+  const all =
+    pending.length > 1
+      ? `<p>${approveButton(`aprovo feedback ${pending.join(" ")}`, t("Copiar aprovação de todos os pendentes", "Copy approval for all pending"))}</p>`
+      : "";
   return `<section id="feedback">
   <h2>${t("Relatos de feedback para a Delphi", "Feedback reports to Delphi")} <small class="muted">${sent} / ${items.length} ${t("enviados", "sent")}</small></h2>
   <p class="muted">${t(
-    "Vão pela API oficial de feedback direto para a equipe da Delphi/Gensyn, privados e ligados à sua carteira. Os 5 relatos mais úteis da competição ganham US$ 250 cada. Para enviar um pendente, responda “aprovo feedback &lt;NN&gt;” no app do Claude, ou rode o comando da última coluna no computador (ele pede que você digite <code>send</code>).",
-    "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To send a pending one, reply “aprovo feedback &lt;NN&gt;” in the Claude app, or run the command in the last column on the computer (it asks you to type <code>send</code>).",
+    "Vão pela API oficial de feedback direto para a equipe da Delphi/Gensyn, privados e ligados à sua carteira. Os 5 relatos mais úteis da competição ganham US$ 250 cada. Para aprovar um pendente, toque no botão: ele copia a frase “aprovo feedback &lt;NN&gt;”; cole no app do Claude e envie. O botão só copia o texto: nada sai sem a sua mensagem.",
+    "They go through the official feedback API straight to the Delphi/Gensyn team, privately and tied to your wallet. The 5 most useful entries of the competition win US$250 each. To approve a pending one, tap the button: it copies the line “aprovo feedback &lt;NN&gt;”; paste it in the Claude app and send. The button only copies text: nothing goes out without your message.",
   )}</p>
+  ${all}
   <div class="table-wrap"><table>
-    <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Comando / ID", "Command / ID")}</th></tr></thead>
+    <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Aprovar / ID", "Approve / ID")}</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="4" class="muted">${t("Nenhum relato preparado.", "No reports drafted.")}</td></tr>`}</tbody>
   </table></div>
 </section>`;
@@ -560,6 +575,19 @@ ${rulesSection(s, input.lessons ?? [])}
   const topBtn = document.getElementById("top-btn");
   addEventListener("scroll", () => topBtn.classList.toggle("show", scrollY > 600), { passive: true });
   topBtn.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+  document.querySelectorAll(".copy-btn").forEach((b) => b.addEventListener("click", async () => {
+    const text = b.dataset.copy;
+    const label = b.textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      ta.remove();
+    }
+    b.textContent = ok ? (root.dataset.lang === "en" ? "Copied ✓" : "Copiado ✓") : (root.dataset.lang === "en" ? "Copy the text beside" : "Copie o texto ao lado");
+    setTimeout(() => { b.textContent = label; }, 2500);
+  }));
 })();
 </script>
 </body>
@@ -604,6 +632,8 @@ h3 { font-size:16px; margin:22px 0 6px; }
 section { scroll-margin-top:72px; }
 #top-btn { position:fixed; right:20px; bottom:20px; width:40px; height:40px; border-radius:50%; padding:0; box-shadow:0 2px 10px rgba(0,0,0,.12); opacity:0; pointer-events:none; transition:opacity .2s; }
 #top-btn.show { opacity:1; pointer-events:auto; }
+.copy-btn { min-height:36px; font-weight:600; }
+.copy-line { display:inline-block; margin-top:4px; user-select:all; }
 @media (max-width:900px) { .next-action { display:none; } }
 main { max-width:1200px; margin:0 auto; padding:8px 32px 64px; }
 section { margin-top:32px; }

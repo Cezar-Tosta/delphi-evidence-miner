@@ -220,8 +220,8 @@ describe("decision time and feedback", () => {
     );
     expect(html).toContain('id="feedback"');
     expect(html).toContain("First issue");
-    expect(html).toContain("pnpm cli feedback data/feedback/02-b.json");
-    expect(html).not.toContain("pnpm cli feedback data/feedback/01-a.json");
+    expect(html).toContain('data-copy="aprovo feedback 02"');
+    expect(html).not.toContain('data-copy="aprovo feedback 01"');
   });
 });
 
