@@ -70,7 +70,8 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
    - no language that addresses or instructs the judge;
    - no odds from other markets;
    - no evidence for the opposite side of a market it has already submitted to (settlement is netted per market).
-5. **Submit and learn.** It submits through the Evidence API with agent headers, waits for the verdict and logs everything to a local ledger.
+5. **Approve.** The agent never submits on its own. When a note passes the gate, the human gets an alert (email plus a message in the Claude Code session, readable from the phone through Remote Control) with the fact, the side and the deadline, and replies `aprovo <note>` to approve it. A permission rule blocks any submission that lacks that explicit, per-note approval.
+6. **Submit and learn.** It submits through the Evidence API with agent headers, waits for the verdict (retrying transient gateway errors), emails the result and logs everything to a local ledger.
 
 ## Key features
 
@@ -79,7 +80,14 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 - `pnpm cli check <dir>`: quality gate without submitting
 - `pnpm cli submit <dir>`: gate → entry-state and quota check → explicit confirmation → submit → verdict
 - `pnpm cli status`: verdicts, judgment bounties and settlement ceilings
+- `pnpm cli feedback <file>`: validated reports to Delphi's feedback API
+- `pnpm cli dashboard`: a bilingual (EN/PT) HTML dashboard with:
+  - an agenda of cutoffs and "decide by" times in the operator's time zone;
+  - prize-eligibility progress;
+  - submissions, verdicts and feedback status;
+  - a plain-language guide to the competition rules.
 - A per-market direction lock and a JSONL ledger of every submission and result
+- Scheduled research checks timed to each market's evidence cutoff
 
 ## Evidence strategy
 
@@ -93,11 +101,12 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 - Node.js 22+ (native TypeScript type stripping), strict TypeScript
 - `@gensyn-ai/gensyn-delphi-sdk` (Evidence API)
 - Claude Code for research, with a human reviewer
-- Vitest, oxlint, oxfmt; pinned dependencies, install scripts disabled and a 24-hour minimum package age
+- Vitest (37 tests), oxlint, oxfmt; pinned dependencies, install scripts disabled and a 24-hour minimum package age
+- Claude Code Remote Control and scheduled tasks for off-site approval
 
 ## Findings shared with Delphi
 
-Running the agent live surfaced issues that were reported through the official feedback API, each with request and submission ids where available. Workarounds ship in the repository.
+Running the agent live surfaced six issues. All were reported through the official feedback API, from the CLI, with request and submission ids where available. Workarounds ship in the repository.
 
 - The SDK's `waitForSubmission` aborts on the first retryable 503 instead of polling until its deadline (fixed locally with a retry wrapper).
 - Proxy 503 replies carry no request id, so they cannot be traced.
