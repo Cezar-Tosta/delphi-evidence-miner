@@ -283,3 +283,17 @@ describe("inline script", () => {
     expect(script.endsWith("})();")).toBe(true);
   });
 });
+
+describe("local times in tables", () => {
+  it("shows market cutoffs and submission times in Campo Grande time", () => {
+    const html = renderDashboard(input());
+    const markets = html.slice(html.indexOf('id="markets"'));
+    // cutoff 2026-12-09T12:00Z is 08:00 in Campo Grande, 14 h after generatedAt
+    expect(markets).toContain("09/12 08:00");
+    expect(markets).toContain("14.0 h");
+    const subs = html.slice(html.indexOf('id="submissions"'), html.indexOf('id="feedback"'));
+    expect(subs).not.toContain("(UTC)");
+    // created 2026-12-08T20:00Z is 16:00 in Campo Grande
+    expect(subs).toContain("08/12 16:00");
+  });
+});

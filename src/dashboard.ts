@@ -272,8 +272,6 @@ function badge(verdict: string): string {
 }
 
 const fmtUsdc = (n: number): string => n.toFixed(2);
-const fmtTime = (iso: string): string =>
-  `${iso.slice(5, 10).replace("-", "/")} ${iso.slice(11, 16)}`;
 const dirLabel = (d: Direction | undefined): string =>
   d === undefined ? "—" : d === "yes" ? t("Sim", "Yes") : t("Não", "No");
 
@@ -428,7 +426,7 @@ export function renderDashboard(input: DashboardInput): string {
       sub.markets.map((line) => {
         const verdict = line.verdict ?? sub.status;
         return `<tr>
-          <td class="num">${escapeHtml(fmtTime(sub.createdAt))}</td>
+          <td class="num nowrap">${formatLocal(sub.createdAt)}</td>
           <td>${question(line.marketAddress)}</td>
           <td>${dirLabel(input.directions[line.marketAddress.toLowerCase()])}</td>
           <td>${badge(verdict)}</td>
@@ -456,7 +454,7 @@ export function renderDashboard(input: DashboardInput): string {
       const left = usdc(m.potsRemaining.judgement);
       const total = usdc(m.pots.judgement) || 1;
       return `<tr>
-        <td class="num">${hoursToCutoff.toFixed(1)} h</td>
+        <td class="num nowrap">${formatLocal(m.evidenceCutoffAt)}<br><small class="muted">${t("em", "in")} ${hoursToCutoff.toFixed(1)} h</small></td>
         <td><a href="${escapeHtml(m.delphiUrl)}" target="_blank" rel="noopener">${escapeHtml(m.question)}</a></td>
         <td class="num">${(m.odds.yes * 100).toFixed(0)}%</td>
         <td class="num" title="${fmtUsdc(left)} / ${fmtUsdc(total)} USDC">${fmtUsdc(left)}${progress(left, total)}</td>
@@ -497,7 +495,7 @@ ${agenda}
   <h2>${t("Submissões", "Submissions")}</h2>
   <div class="table-wrap"><table>
     <thead><tr>
-      <th>${t("Quando (UTC)", "When (UTC)")}</th><th>${t("Mercado", "Market")}</th><th>${t("Lado", "Side")}</th>
+      <th>${t("Quando", "When")} (${ZONE_LABEL})</th><th>${t("Mercado", "Market")}</th><th>${t("Lado", "Side")}</th>
       <th>${t("Veredito", "Verdict")}</th><th class="num">${t("Bounty", "Bounty")}</th>
       <th class="num">${t("Liquidação até", "Settlement up to")}</th><th>${t("Motivo", "Reason")}</th>
     </tr></thead>
@@ -515,7 +513,7 @@ ${renderFeedback(input.feedback ?? [])}
   )}</p>
   <div class="table-wrap"><table>
     <thead><tr>
-      <th>${t("Prazo", "Cutoff")}</th><th>${t("Pergunta", "Question")}</th><th class="num">${t("Sim", "Yes")}</th>
+      <th>${t("Prazo", "Cutoff")} (${ZONE_LABEL})</th><th>${t("Pergunta", "Question")}</th><th class="num">${t("Sim", "Yes")}</th>
       <th class="num">${t("Pote restante", "Pot left")}</th><th class="num">Score</th><th>${t("Nós", "Us")}</th>
     </tr></thead>
     <tbody>${marketRows}</tbody>
@@ -593,6 +591,7 @@ button { font:inherit; background:var(--surface); color:var(--text); border:1px 
 .tile-note { color:var(--muted); font-size:12px; }
 .meter { height:6px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:6px; min-width:60px; }
 .meter > div { height:100%; background:var(--accent); border-radius:4px; }
+.nowrap { white-space:nowrap; }
 .table-wrap { overflow-x:auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
 table { width:100%; border-collapse:collapse; font-size:14px; }
 th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
