@@ -24,6 +24,8 @@ export interface SourceSnapshot {
   checkedAt: string;
   /** Set while the source is failing, so a failure is reported only once. */
   failing?: string;
+  /** Lines seen before that have since left the page, so a feed that reshuffles does not repeat them. */
+  seen?: string[];
 }
 
 export type SourceState = Record<string, SourceSnapshot>;
@@ -40,6 +42,7 @@ export interface CheckResult {
 }
 
 const MAX_TEXT = 200_000;
+const MAX_SEEN = 3000;
 
 /** Turns a fetched body into comparable text lines. */
 export function normalize(body: string, kind: SourceKind): string {
@@ -109,19 +112,23 @@ export async function checkSources(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (previous?.failing !== message) result.errors.push({ id: source.id, message });
-      state[source.id] = { text: previous?.text ?? "", checkedAt: now, failing: message };
+      state[source.id] = { ...previous, text: previous?.text ?? "", checkedAt: now, failing: message };
       continue;
     }
     if (previous === undefined || previous.text === "") {
       result.baselined.push(source.id);
     } else if (previous.text !== text) {
       const pattern = source.match === undefined ? undefined : new RegExp(source.match, "i");
-      const added = newLines(previous.text, text).filter(
-        (l) => pattern === undefined || pattern.test(l),
-      );
+      const known = [previous.text, ...(previous.seen ?? [])].join("\n");
+      const added = newLines(known, text).filter((l) => pattern === undefined || pattern.test(l));
       if (added.length > 0) result.changes.push({ source, added });
     }
-    state[source.id] = { text, checkedAt: now };
+    const current = new Set(text.split("\n"));
+    const seen = new Set<string>();
+    for (const line of [...(previous?.text.split("\n") ?? []), ...(previous?.seen ?? [])]) {
+      if (line !== "" && !current.has(line)) seen.add(line);
+    }
+    state[source.id] = { text, checkedAt: now, seen: [...seen].slice(0, MAX_SEEN) };
   }
   return result;
 }

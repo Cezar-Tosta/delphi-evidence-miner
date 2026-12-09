@@ -65,6 +65,15 @@ describe("checkSources", () => {
     expect(hit.changes[0]?.added).toEqual(["Assembly passes Impeachment motion"]);
   });
 
+  it("does not report a line again when it drops out of a feed and comes back", async () => {
+    const state: SourceState = {};
+    const pages = ["<p>a</p><p>b</p>", "<p>a</p><p>c</p>", "<p>a</p><p>b</p><p>c</p>"];
+    const results = [];
+    for (const body of pages) results.push(await checkSources([source], state, async () => page(body)));
+    expect(results[1]?.changes[0]?.added).toEqual(["c"]);
+    expect(results[2]?.changes).toEqual([]);
+  });
+
   it("reports a fetch failure once and keeps the old text", async () => {
     const state: SourceState = { bun: { text: "one", checkedAt: "2026-12-09T00:00:00Z" } };
     const fail = async (): Promise<Response> => new Response("down", { status: 503 });
