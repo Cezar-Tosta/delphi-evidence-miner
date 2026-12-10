@@ -125,7 +125,7 @@ export async function checkSources(
       text = normalize(await res.text(), source.kind);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (previous?.failing !== message) result.errors.push({ id: source.id, message });
+      if (previous?.failing === undefined) result.errors.push({ id: source.id, message });
       state[source.id] = { ...previous, text: previous?.text ?? "", checkedAt: now, failing: message };
       continue;
     }

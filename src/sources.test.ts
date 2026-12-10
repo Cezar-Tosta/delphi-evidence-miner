@@ -112,4 +112,18 @@ describe("checkSources", () => {
     expect(second.errors).toEqual([]);
     expect(state["bun"]?.text).toBe("one");
   });
+
+  it("does not report again when a failing source only changes its error message", async () => {
+    const state: SourceState = { bun: { text: "one", checkedAt: "2026-12-09T00:00:00Z" } };
+    const notFound = async (): Promise<Response> => new Response("", { status: 404 });
+    const offline = async (): Promise<Response> => {
+      throw new Error("fetch failed");
+    };
+    const first = await checkSources([source], state, notFound);
+    const second = await checkSources([source], state, offline);
+    const third = await checkSources([source], state, notFound);
+    expect(first.errors).toHaveLength(1);
+    expect(second.errors).toEqual([]);
+    expect(third.errors).toEqual([]);
+  });
 });
