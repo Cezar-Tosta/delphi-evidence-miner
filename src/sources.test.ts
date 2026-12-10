@@ -31,6 +31,27 @@ describe("normalize", () => {
   });
 });
 
+describe("normalize delphi-markets", () => {
+  const market = (address: string, judgement: string, evidenceOpen = true) => ({
+    address,
+    question: `Question ${address}?`,
+    odds: { yes: 0.553, no: 0.447 },
+    evidenceOpen,
+    potsRemaining: { judgement, settlement: "30000000" },
+    resolutionCriteria: "",
+  });
+  const page = (markets: unknown[]) =>
+    `<script>self.__next_f.push([1,${JSON.stringify(`1:${JSON.stringify({ markets })}\n`)}])</script>`;
+
+  it("lists open markets with their remaining judgement pot and odds", () => {
+    const text = normalize(
+      page([market("0xaaaa1111bbbb", "18630000"), market("0xcccc2222dddd", "5000000", false)]),
+      "delphi-markets",
+    );
+    expect(text).toBe("0xaaaa11 | pot 18.63 | yes 55% | Question 0xaaaa1111bbbb?");
+  });
+});
+
 describe("newLines", () => {
   it("returns lines present now but not before", () => {
     expect(newLines("a\nb", "a\nb\nc\nd")).toEqual(["c", "d"]);

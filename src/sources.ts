@@ -4,7 +4,9 @@
  * at the next scheduled check. It only reads public pages; it never submits.
  */
 
-export type SourceKind = "html" | "github-releases" | "text";
+import { parseCompetitionHtml } from "./competition.ts";
+
+export type SourceKind = "html" | "github-releases" | "text" | "delphi-markets";
 
 export interface Source {
   /** Short id used in reports, e.g. "bun-releases". */
@@ -54,6 +56,16 @@ export function normalize(body: string, kind: SourceKind): string {
     }[];
     return releases
       .map((r) => [r.tag_name ?? "", r.name ?? "", r.published_at ?? ""].join(" | "))
+      .join("\n");
+  }
+  if (kind === "delphi-markets") {
+    // One line per market open for evidence: a new market or a pot that drops shows up as a new line.
+    return parseCompetitionHtml(body)
+      .filter((m) => m.evidenceOpen)
+      .map(
+        (m) =>
+          `${m.address.slice(0, 8)} | pot ${(Number(m.potsRemaining.judgement) / 1e6).toFixed(2)} | yes ${Math.round(m.odds.yes * 100)}% | ${m.question}`,
+      )
       .join("\n");
   }
   let text = body;
