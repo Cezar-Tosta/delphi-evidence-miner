@@ -381,13 +381,8 @@ const TABS: { id: string; pt: string; en: string }[] = [
   { id: "rules", pt: "Como funciona", en: "How it works" },
 ];
 
-/** Sticky navigation: section tabs with counts, the user's next action and the language toggle. */
-function renderNav(
-  input: DashboardInput,
-  s: Summary,
-  openMarkets: number,
-  agenda: AgendaEntry[],
-): string {
+/** Sticky navigation: section tabs with counts and the language toggle, the same on every screen size. */
+function renderNav(input: DashboardInput, s: Summary, openMarkets: number): string {
   const feedback = input.feedback ?? [];
   const counts: Record<string, string> = {
     progress: `${s.judged}/${PRIZE_MIN_JUDGED}`,
@@ -402,17 +397,19 @@ function renderNav(
       }</a>`,
   ).join("");
 
-  // The user's earliest unfinished task that is not more than an hour overdue.
+  return `<div class="navbar"><nav aria-label="Sections">
+  <div class="tabs">${tabs}</div>
+  <button type="button" id="lang" aria-label="Language">EN</button>
+</nav></div>`;
+}
+
+/** The user's earliest unfinished task that is not more than an hour overdue, as a full-width banner. */
+function renderNextAction(input: DashboardInput, agenda: AgendaEntry[]): string {
   const horizon = input.generatedAt.getTime() - 3_600_000;
   const next = agenda.find((e) => e.kind === "you" && !e.done && Date.parse(e.at) >= horizon);
-  const nextHtml = next
+  return next
     ? `<a class="next-action" href="#agenda"><span class="next-label">${t("Sua próxima ação", "Your next action")}</span> <b>${formatLocal(next.at)}</b> <span class="next-text">${next.html}</span></a>`
     : "";
-
-  return `<div class="navbar"><nav aria-label="${"Sections"}">
-  <div class="tabs">${tabs}</div>
-  <div class="nav-right">${nextHtml}<button type="button" id="lang" aria-label="Language">EN</button></div>
-</nav></div>`;
 }
 
 export function renderDashboard(input: DashboardInput): string {
@@ -524,7 +521,7 @@ export function renderDashboard(input: DashboardInput): string {
   const generated = `${formatLocal(input.generatedAt.toISOString())} (${ZONE_LABEL})`;
   const agendaEntries = buildAgenda(input, submitted, draftByMarket);
   const agenda = renderAgenda(agendaEntries, input.generatedAt);
-  const nav = renderNav(input, s, ranked.length, agendaEntries);
+  const nav = renderNav(input, s, ranked.length);
 
   return `<!DOCTYPE html>
 <html lang="pt-BR" data-lang="pt">
@@ -539,6 +536,7 @@ export function renderDashboard(input: DashboardInput): string {
 <header>
   <h1>Delphi Evidence Miner</h1>
   <p class="muted">${t("Painel da competição", "Competition dashboard")} · ${t("gerado em", "generated")} ${generated} · ${t("encerra em", "closes")} ${formatLocal(COMPETITION_CLOSE)} (${ZONE_LABEL})</p>
+  ${renderNextAction(input, agendaEntries)}
 </header>
 ${nav}
 <main>
@@ -686,21 +684,21 @@ h1 { margin:0; font-size:26px; letter-spacing:-0.01em; }
 h2 { font-size:19px; margin:0 0 12px; }
 h3 { font-size:16px; margin:22px 0 6px; }
 .navbar { position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
-.navbar nav { max-width:1200px; margin:0 auto; padding:8px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.navbar nav { max-width:1200px; margin:0 auto; padding:4px 32px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .tabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; }
 .tabs::-webkit-scrollbar { display:none; }
 .tabs { flex:1 1 auto; min-width:0; }
-.tabs a { flex:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted); text-decoration:none; font-weight:550; font-size:14px; padding:7px 12px; border-radius:999px; transition:background .15s,color .15s; }
+.tabs a { flex:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted); text-decoration:none; font-weight:550; font-size:14px; min-height:44px; padding:8px 12px; box-sizing:border-box; border-radius:999px; transition:background .15s,color .15s; }
 .tabs a:hover { color:var(--text); background:var(--neutral-bg); }
 .tabs a.active { color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
 .tabs .count { font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; padding:1px 7px; border-radius:999px; background:var(--neutral-bg); color:var(--neutral); }
 .tabs a.active .count { background:var(--accent); color:#fff; }
-.nav-right { flex:0 1 auto; display:flex; align-items:center; gap:10px; min-width:0; }
-.next-action { display:flex; align-items:baseline; gap:6px; max-width:340px; min-width:0; text-decoration:none; color:var(--text); background:color-mix(in srgb, var(--accent) 8%, var(--surface)); border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius:10px; padding:5px 10px; font-size:13px; }
+#lang { flex:none; min-height:44px; }
+.next-action { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin-top:12px; width:fit-content; max-width:100%; box-sizing:border-box; text-decoration:none; color:var(--text); background:color-mix(in srgb, var(--accent) 8%, var(--surface)); border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius:10px; padding:8px 12px; font-size:14px; }
 .next-action:hover { border-color:var(--accent); }
 .next-action b { white-space:nowrap; }
 .next-label { color:var(--accent); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
-.next-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.next-text { min-width:0; }
 .next-text .decide { display:none; }
 section { scroll-margin-top:72px; }
 #top-btn { position:fixed; right:20px; bottom:20px; width:40px; height:40px; border-radius:50%; padding:0; box-shadow:0 2px 10px rgba(0,0,0,.12); opacity:0; pointer-events:none; transition:opacity .2s; }
@@ -716,7 +714,6 @@ section { scroll-margin-top:72px; }
 .table-wrap.scroll thead th { position:sticky; top:0; z-index:1; background:var(--surface); box-shadow:inset 0 -1px 0 var(--line); }
 tr[hidden] { display:none !important; }
 .copy-line { display:inline-block; margin-top:4px; user-select:all; }
-@media (max-width:900px) { .next-action { display:none; } }
 main { max-width:1200px; margin:0 auto; padding:8px 32px 64px; }
 section { margin-top:32px; }
 .muted { color:var(--muted); }
@@ -789,8 +786,7 @@ code, td a, .next-text { overflow-wrap:anywhere; }
   body { font-size:16px; }
   h1 { font-size:22px; }
   .navbar nav { gap:8px; }
-  .nav-right { flex:none; }
-  .tabs a { min-height:44px; padding:8px 10px; }
+  .tabs a { padding:8px 10px; }
   button { min-height:44px; }
   .tile-value { font-size:24px; }
   .card { padding:14px 16px; }
