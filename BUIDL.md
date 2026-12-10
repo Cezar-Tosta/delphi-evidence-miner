@@ -58,20 +58,21 @@ Delphi's forecaster already knows what is in mainstream English-language news. E
 Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensyn-ai/gensyn-delphi-sdk`. Claude, running in Claude Code, does the research. A person approves every submission.
 
 1. **Plan.** It reads the live competition market list and ranks open markets by evidence cutoff, forecaster uncertainty and remaining judgment pot.
-2. **Research.** For each market it reads the *resolution criteria*, not just the title, and looks for one dated fact the market has not priced yet. Sources include:
+2. **Watch.** A source watcher (`pnpm cli sources --every 120`) polls primary pages, release records and the competition market list every two minutes. It reports only lines it has never seen, so a reshuffled feed stays quiet, and it flags new markets and odds moves. Each change reaches Claude within minutes.
+3. **Research.** For each market it reads the *resolution criteria*, not just the title, and looks for one dated fact the market has not priced yet. Sources include:
    - parliamentary open-data APIs and agendas;
    - release-engineering schedules and GitHub records;
    - ministry announcements in the local language;
    - official statistical series.
-3. **Calculate.** Where a number decides the market, it shows its work: inputs, formula and result. Examples are historical release-lag distributions and price-formula pass-through estimates.
-4. **Gate.** A deterministic quality gate blocks the submission unless it has:
+4. **Calculate.** Where a number decides the market, it shows its work: inputs, formula and result. Examples are historical release-lag distributions and price-formula pass-through estimates.
+5. **Gate.** A deterministic quality gate blocks the submission unless it has:
    - a `FACT`, a dated `SOURCE` and the `RESOLUTION CRITERION` it bears on;
    - at most 3 items and 8,000 characters;
    - no language that addresses or instructs the judge;
    - no odds from other markets;
    - no evidence for the opposite side of a market it has already submitted to (settlement is netted per market).
-5. **Approve.** The agent never submits on its own. When a note passes the gate, the human gets an alert (email plus a message in the Claude Code session, readable from the phone through Remote Control) with the fact, the side and the deadline, and replies `aprovo <note>` to approve it. A permission rule blocks any submission that lacks that explicit, per-note approval.
-6. **Submit and learn.** It submits through the Evidence API with agent headers, waits for the verdict (retrying transient gateway errors), emails the result and logs everything to a local ledger.
+6. **Approve.** The agent never submits on its own. When a note passes the gate, the human gets an alert: an email, a lock-screen push on the phone and a message in the Claude Code session, readable through Remote Control. It carries the fact, the side and the deadline, and the human replies `aprovo <note>` to approve it. A permission rule blocks any submission that lacks that explicit, per-note approval.
+7. **Submit and learn.** It submits through the Evidence API with agent headers, waits for the verdict (retrying transient gateway errors), emails the result and logs everything to a local ledger.
 
 ## Key features
 
@@ -81,6 +82,7 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 - `pnpm cli submit <dir>`: gate → entry-state and quota check → explicit confirmation → submit → verdict
 - `pnpm cli status`: verdicts, judgment bounties and settlement ceilings
 - `pnpm cli feedback <file>`: validated reports to Delphi's feedback API
+- `pnpm cli sources --every <sec>`: a source watcher with four kinds (`html`/RSS, `text`, `github-releases`, `delphi-markets`), per-source regex filters and a memory of lines already seen
 - `pnpm cli dashboard`: a bilingual (EN/PT) HTML dashboard with:
   - an agenda of cutoffs and "decide by" times in the operator's time zone;
   - prize-eligibility progress;
@@ -101,17 +103,19 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 - Node.js 22+ (native TypeScript type stripping), strict TypeScript
 - `@gensyn-ai/gensyn-delphi-sdk` (Evidence API)
 - Claude Code for research, with a human reviewer
-- Vitest (37 tests), oxlint, oxfmt; pinned dependencies, install scripts disabled and a 24-hour minimum package age
+- Vitest (104 tests), oxlint, oxfmt; pinned dependencies, install scripts disabled and a 24-hour minimum package age
 - Claude Code Remote Control and scheduled tasks for off-site approval
 
 ## Findings shared with Delphi
 
-Running the agent live surfaced six issues. All were reported through the official feedback API, from the CLI, with request and submission ids where available. Workarounds ship in the repository.
+Running the agent live surfaced sixteen issues. All were reported through the official feedback API, from the CLI, with request and submission ids where available. Workarounds ship in the repository.
 
 - The SDK's `waitForSubmission` aborts on the first retryable 503 instead of polling until its deadline (fixed locally with a retry wrapper).
 - Proxy 503 replies carry no request id, so they cannot be traced.
 - There is no API for the competition market list (cutoff, pots, `evidenceOpen`, criteria); the agent parses the competition page's server-component payload.
 - The SDK's `EvidenceLimits` type omits `standing` and `duplicateRefundsLeft`, and the Restricted-tier rules behind `yield` and `reputation` are undocumented.
+- Evidence cutoffs that fall before the event that decides the market; corrected criteria that exist only off-chain; and release and weather markets whose criteria can be read more than one way.
+- Held-bounty payout and eligibility rules for refunded duplicates are undocumented, and the leaderboard shows entrants as "None".
 - `duplicate` verdicts don't say whether the forecaster or another entrant already had the fact; `below_minimum` lines get a boilerplate reason.
 
 See [FINDINGS.md](https://github.com/Cezar-Tosta/delphi-evidence-miner/blob/main/FINDINGS.md) for details.
