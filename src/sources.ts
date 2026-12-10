@@ -59,12 +59,13 @@ export function normalize(body: string, kind: SourceKind): string {
       .join("\n");
   }
   if (kind === "delphi-markets") {
-    // One line per market open for evidence: a new market or a pot that drops shows up as a new line.
+    // One line per market open for evidence: a new market or a change in odds shows up as a new line.
+    // The pot is left out: it drops with every submission, most of which move nothing.
     return parseCompetitionHtml(body)
       .filter((m) => m.evidenceOpen)
       .map(
         (m) =>
-          `${m.address.slice(0, 8)} | pot ${(Number(m.potsRemaining.judgement) / 1e6).toFixed(2)} | yes ${Math.round(m.odds.yes * 100)}% | ${m.question}`,
+          `${m.address.slice(0, 8)} | yes ${Math.round(m.odds.yes * 100)}% | ${m.question}`,
       )
       .join("\n");
   }

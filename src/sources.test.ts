@@ -43,12 +43,12 @@ describe("normalize delphi-markets", () => {
   const page = (markets: unknown[]) =>
     `<script>self.__next_f.push([1,${JSON.stringify(`1:${JSON.stringify({ markets })}\n`)}])</script>`;
 
-  it("lists open markets with their remaining judgement pot and odds", () => {
+  it("lists open markets with their odds, leaving out the pot so routine submissions stay quiet", () => {
     const text = normalize(
       page([market("0xaaaa1111bbbb", "18630000"), market("0xcccc2222dddd", "5000000", false)]),
       "delphi-markets",
     );
-    expect(text).toBe("0xaaaa11 | pot 18.63 | yes 55% | Question 0xaaaa1111bbbb?");
+    expect(text).toBe("0xaaaa11 | yes 55% | Question 0xaaaa1111bbbb?");
   });
 });
 
