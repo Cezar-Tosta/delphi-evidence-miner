@@ -225,6 +225,24 @@ describe("decision time and feedback", () => {
   });
 });
 
+describe("feedback order", () => {
+  it("numbers each report and lists the newest first", () => {
+    const html = renderDashboard(
+      input({
+        feedback: [
+          { file: "data/feedback/02-b.json", area: "docs", title: "Second issue", sent: null },
+          { file: "data/feedback/10-c.json", area: "api", title: "Tenth issue", sent: null },
+          { file: "data/feedback/01-a.json", area: "api", title: "First issue", sent: null },
+        ],
+      }),
+    );
+    const section = html.slice(html.indexOf('id="feedback"'));
+    expect(section).toMatch(/<td class="num">10<\/td>[\s\S]*?Tenth issue/);
+    const order = ["Tenth issue", "Second issue", "First issue"].map((t) => section.indexOf(t));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});
+
 describe("feedback explanations", () => {
   it("renders an escaped plain-language explanation under a report", () => {
     const html = renderDashboard(

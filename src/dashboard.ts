@@ -327,9 +327,13 @@ function approveButton(line: string, label?: string): string {
 
 function renderFeedback(items: FeedbackStatus[]): string {
   const sent = items.filter((f) => f.sent !== null).length;
-  const rows = items
+  const newestFirst = [...items].sort(
+    (a, b) => Number(feedbackNumber(b.file)) - Number(feedbackNumber(a.file)),
+  );
+  const rows = newestFirst
     .map(
       (f) => `<tr data-f="${f.sent ? "sent" : "pending"}">
+      <td class="num">${escapeHtml(feedbackNumber(f.file))}</td>
       <td>${escapeHtml(f.title)}${
         f.explain
           ? `<details class="explain"><summary>${t("Explicação simples", "Plain explanation")}</summary>${t(paragraphs(f.explain.pt), paragraphs(f.explain.en))}</details>`
@@ -362,8 +366,8 @@ function renderFeedback(items: FeedbackStatus[]): string {
     ["pending", "Pendentes", "Pending"],
   ])}
   <div class="table-wrap"><table>
-    <thead><tr><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Aprovar / ID", "Approve / ID")}</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="4" class="muted">${t("Nenhum relato preparado.", "No reports drafted.")}</td></tr>`}</tbody>
+    <thead><tr><th class="num">#</th><th>${t("Relato", "Report")}</th><th>${t("Área", "Area")}</th><th>Status</th><th>${t("Aprovar / ID", "Approve / ID")}</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="5" class="muted">${t("Nenhum relato preparado.", "No reports drafted.")}</td></tr>`}</tbody>
   </table></div>
 </section>`;
 }
