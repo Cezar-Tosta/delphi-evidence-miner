@@ -108,7 +108,7 @@ Delphi Evidence Miner is a human-in-the-loop agent built on the official `@gensy
 
 ## Findings shared with Delphi
 
-Running the agent live surfaced sixteen issues. All were reported through the official feedback API, from the CLI, with request and submission ids where available. Workarounds ship in the repository.
+Running the agent live surfaced twenty issues. All were reported through the official feedback API, from the CLI, with request and submission ids where available. Workarounds ship in the repository.
 
 - The SDK's `waitForSubmission` aborts on the first retryable 503 instead of polling until its deadline (fixed locally with a retry wrapper).
 - Proxy 503 replies carry no request id, so they cannot be traced.

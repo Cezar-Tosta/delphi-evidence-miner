@@ -5,6 +5,4 @@ node_modules/
 # Private until markets settle: submissions are confidential and copying is penalized.
 research/
 data/
-# Strategy notes: publish after the competition closes (2026-12-11).
-PROPOSAL.md
 .claude/
